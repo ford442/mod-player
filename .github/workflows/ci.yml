@@ -90,6 +90,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Set up Playwright Chromium
+        uses: ./.github/actions/setup-playwright
+
+      - name: Compile served WGSL shaders
+        run: npm run sync:shaders && npm run verify:wgsl
+
       - name: Build and verify (/xm-player/, ${{ matrix.profile }})
         run: npm run ${{ matrix.script }}
 
