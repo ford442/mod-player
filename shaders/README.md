@@ -123,7 +123,7 @@ When introducing a new shader version:
 5. **Update version checks** in:
    - `utils/shaderVersion.ts` — Add version to layout type, background selection, and alpha blending checks
    - `components/PatternDisplay.tsx` — Update canvas size and buffer packing logic
-6. **Test**: Verify shader loads, renders, and synchronizes correctly with audio playback
+6. **Test**: Run `npx playwright install chromium` once, then `npm run verify:wgsl` to compile every flattened `public/shaders/` WGSL file with Playwright's Chromium and SwiftShader. Diagnostics refer to lines in the flattened public file. This checks shader compilation, not pipeline compatibility or rendering; also verify the shader loads, renders, and synchronizes correctly with audio playback.
 
 ### Shader Include System
 
