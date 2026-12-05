@@ -80,9 +80,13 @@ describe('cross-origin isolation headers', () => {
     expect(html).not.toMatch(/importmap/);
   });
 
-  it('service worker cache was bumped past the credentialless-era name', () => {
-    const name = read('public/sw.js').match(/const CACHE_NAME = '([^']+)'/)?.[1];
-    expect(name).toBeDefined();
-    expect(name).not.toBe('mod-player-v6');
+  it('service worker cache id is stamped by the build and retires every older mod-player-* cache', () => {
+    // Code only: the file's own comments name the old hand-bumped caches on purpose.
+    const sw = read('public/sw.js').replace(/^\s*\/\/.*$/gm, '');
+    // The id is a build token, not a hand-bumped name: 'mod-player-v6' (credentialless era) and every
+    // later 'mod-player-vN' must be unreachable as a current name, and deleted by `activate`.
+    expect(sw).toMatch(/const BUILD_ID = '__XASM_BUILD_ID__'/);
+    expect(sw).not.toMatch(/mod-player-v\d+/);
+    expect(sw).toMatch(/k\.startsWith\(CACHE_PREFIX\) && k !== CACHE_NAME/);
   });
 });

@@ -23,7 +23,7 @@
  * AnalyserNode / CPU oscilloscope path. Lite mode never even tries.
  */
 
-import { withBase } from '../../lib/paths';
+import { versionedAssetUrl } from '../../../utils/assetUrl';
 import { createCheckedShaderModule, createComputePipelineChecked } from '../../../utils/gpuShaderCompile';
 import {
   OSC_SAMPLE_COUNT,
@@ -330,7 +330,7 @@ export class ComputeAnalysis {
     const fftSize = clampFftSize(options.fftSize ?? MAX_FFT_SIZE);
 
     try {
-      const url = withBase('shaders/compute_analysis.wgsl');
+      const url = versionedAssetUrl('shaders/compute_analysis.wgsl');
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error(`fetch ${url} → ${response.status}`);

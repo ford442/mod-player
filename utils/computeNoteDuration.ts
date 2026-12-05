@@ -2,7 +2,7 @@
 // Replaces the CPU O(rows×channels) scan with a WebGPU compute pass.
 
 import type { PatternMatrix } from '../types';
-import { withBase } from '../src/lib/paths';
+import { versionedAssetUrl } from './assetUrl';
 import { createCheckedShaderModule, createComputePipelineChecked } from './gpuShaderCompile';
 
 const MAX_SHADER_ROWS = 1024; // Must match MAX_ROWS in compute_note_duration.wgsl
@@ -54,7 +54,7 @@ export async function initNoteDurationCompute(device: GPUDevice): Promise<NoteDu
     return cachedState;
   }
 
-  const shaderUrl = withBase('shaders/compute_note_duration.wgsl');
+  const shaderUrl = versionedAssetUrl('shaders/compute_note_duration.wgsl');
   const shaderResponse = await fetch(shaderUrl);
   if (!shaderResponse.ok) {
     throw new Error(`Could not load shader at ${shaderUrl} (${shaderResponse.status})`);

@@ -95,6 +95,11 @@ npm run build:js-libopenmpt # Real-WASM libopenmpt for the JS engine → public/
 npm run verify:js-libopenmpt # Static + instruction-level feature + boot/render/corrupt-input checks of both pairs, incl. a boot through the compiled processor in a fake worklet scope (no emsdk needed); `node scripts/verify-js-libopenmpt.mjs --boot <glue.js>` boots any build (e.g. `--debug`) that way
 npm run gen:module-formats # utils/moduleFormats.generated.ts + public/sw.js's list from the committed wasm's openmpt_get_supported_extensions() (also run by build:js-libopenmpt); verify:module-formats checks it
 npm run smoke:create-thread # #513: 16 MiB IT loaded while a MOD plays, create worker vs ?audioCreate=worklet (needs a preview on BASE_URL)
+npm run smoke:boundaries # #564: an injected render error in each error boundary shows recovery UI, audio controls stay usable
+npm run smoke:redeploy   # #564: a simulated redeploy — an open tab and a returning browser both end on the new build without a hard refresh; offline reload
+npm run smoke:edge       # #564: zero-byte / truncated / oversized / 64-channel / unsupported files, dead + slow library API, blocked storage, rapid switching, background tab, output-device removal, context loss (docs/EDGE_CASES.md)
+npm run soak             # #564: 30 min playback + 50 loads + 50 shader switches at 1080p; judged on a real GPU only (docs/SOAK.md)
+npm run check:cache-headers -- <https://host/base/> # #564: a live host's headers vs the cache policy, printed curl-style (docs/DEPLOY.md)
 npm run smoke:fx:ci  # FX rack on headless Chrome (#453): bypass null, crossfade clicks, parity, character CPU (needs a preview on BASE_URL)
 npm run gen:irs      # Synthesize Opus IRs + PCM WAV fallbacks → public/ir/ + manifest (needs ffmpeg/libopus; outputs committed)
 npm run verify:irs   # IR files match the manifest and the synth spec (no ffmpeg; tests/build/irAssets.test.ts runs it)
@@ -360,6 +365,30 @@ LibOpenMPT     // Function bindings for the libopenmpt WASM module
     report). `tests/unit/midiOutController.test.ts` runs it against a simulated worklet and audio clock.
     It is a **lazy chunk** (`midiOutController-*`, checked by `verify-bundle-budget`): eager code reaches
     it only through `hooks/useMidiOutRestore.ts`'s dynamic import and `components/MidiOutPanelLazy.tsx`.
+
+19. **Cache policy, build versioning and error boundaries (#564):**
+    *Caching* is by URL, written once in `public/.htaccess` / `public/_headers` and pinned by
+    `tests/build/cachePolicy.test.ts`: a URL that names its content (`assets/<name>-<hash>.<ext>`, or a runtime file
+    with `?v=<hash>`) is `public, max-age=31536000, immutable`; everything addressed by name (`index.html`, `sw.js`,
+    `version.json`, the manifest, icons, un-versioned shaders) is `no-cache` + a validator. **Never give a
+    name-addressed file a max-age**, and never request a shader / worklet / texture / libopenmpt file without going
+    through `utils/assetUrl.ts` (`vite-plugins/assetVersions.ts` writes the `?v=` table into `index.html`). `Header
+    set` (not `always`) keeps errors off the immutable rule. `npm run check:cache-headers` checks a live host.
+    *Build identity:* `version.json` + `public/sw.js`'s `BUILD_ID` come from the build, never a hand-bumped
+    constant. `utils/buildUpdate.ts` / `hooks/useBuildUpdate.ts` notice a newer build (focus, visibility, an
+    interval) and show `UpdateBanner`; `requestServiceWorkerUpdate()` is called from registration **and** on
+    detection (a `register()` promise can stay pending once audio starts — do not chain the update behind it).
+    *Boundaries:* `components/ErrorBoundary.tsx` (root), `ChromeBoundaries.tsx` (visualizer, each side panel),
+    `LazyBoundary.tsx` (a lazy chunk that failed to load → retry, one automatic reload) — all below `App`, because
+    the `PlayerEngine` lives above `MainLayout`: a boundary that catches a render error leaves audio running, and the
+    fallback keeps a `MinimalTransport`. Fallbacks offer Reload + "Copy diagnostics" (`utils/copyDiagnostics.ts`,
+    through `faultReport`, so no module bytes or file names). A new lazy panel goes through `LazyPanels.tsx`, a new
+    side panel through `SidePanelGrid`'s boundary — `tests/unit/boundaryWiring.test.ts` fails on a bare lazy import.
+    `window.__injectRenderFault` (`utils/renderFaultInjection.ts`) is how `smoke:boundaries` provokes each one.
+    *Failure messages* come from `utils/moduleLoadError.ts` (empty file, too large for the 1 GiB wasm heap, unsupported)
+    and every library-API call has a timeout (`utils/storageApi.ts`) — an API that never answers must not hang the
+    UI; the local catalog is the fallback. Budgets (`verify:bundle-budget`): `dist/` ≤ 8 MB, each icon ≤ 200 KB,
+    initial JS ≤ 250 kB gzip; they change only with a written reason in the PR.
 
 ## Critical Data Flows
 

@@ -1,6 +1,6 @@
 import { useShallow } from 'zustand/react/shallow';
 import { Panel } from './Panel';
-import { PatternEditor } from './PatternEditor';
+import { PatternEditorLazy } from './LazyPanels';
 import { IS_PUBLIC_MODE } from '../appConfig';
 import { usePlayerEngine } from '../hooks/usePlayerEngine';
 import { usePlayerActions } from '../hooks/usePlayerView';
@@ -55,7 +55,7 @@ export function PatternEditorSection() {
             </button>
           )}
         </div>
-        <PatternEditor
+        <PatternEditorLazy
           matrix={sequencerMatrix}
           currentRow={Math.floor(playbackRowFraction)}
           numChannels={sequencerMatrix?.numChannels ?? 4}

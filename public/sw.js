@@ -1,30 +1,20 @@
 /// <reference lib="webworker" />
 
-// Service Worker for MOD Player
-// This SW is scope-aware and works under any base path (e.g., /xm-player/)
-
-// v6: libmpt/ (wasm2js) → worklets/libopenmpt-worklet.{js,wasm}; also purges the old libmpt cache entries.
-// v7: COEP credentialless → require-corp; evicts the cached index.html that replays the old COEP offline.
-// v8: libopenmpt pairs rebuilt path-independently (new ?v=); drops the old pairs' cached copies.
-const CACHE_NAME = 'mod-player-v9';
-
-// Get the scope (base path) from the service worker's registration
-const getScope = () => self.registration.scope || '/';
-
-// Build precache URLs relative to the scope
-const getPrecacheUrls = () => {
-  const scope = getScope();
-  // Ensure scope ends with /
-  const base = scope.endsWith('/') ? scope : scope + '/';
-  // libopenmpt-worklet.{js,wasm} are NOT precached: they are requested with a content-hash ?v=
-  // (utils/libopenmptAssets.ts), so an unversioned precache entry would never match. They are
-  // cached on first use below, keyed by that versioned URL, so a rebuilt .wasm can never be
-  // served next to a stale glue.
-  return [
-    base,
-    base + 'index.html',
-  ];
-};
+// Service Worker for MOD Player. Scope-aware: works under any base path (e.g. /xm-player/).
+//
+// Cache generation (#564). The worker used to name its cache by hand ('mod-player-v9'), so every
+// release that changed what the cache-first rules could serve needed someone to remember to bump it,
+// and forgetting meant stale wasm/glue/index.html. The build now stamps the id below
+// (vite-plugins/assetVersions.ts: commit + profile, plus the build time for a dirty tree), so:
+//   - every build ships a byte-different sw.js, which is what makes browsers install it;
+//   - the new worker's `activate` deletes every older `mod-player-*` cache, whatever its name
+//     ('mod-player-v9' from the hand-bumped era included);
+//   - nothing here has to be edited per release.
+// A copy served raw by the dev server keeps the token and runs in development mode (no caching).
+const BUILD_ID = '__XASM_BUILD_ID__';
+const IS_DEV = BUILD_ID.startsWith('__');
+const CACHE_PREFIX = 'mod-player-';
+const CACHE_NAME = CACHE_PREFIX + (IS_DEV ? 'dev' : BUILD_ID);
 
 // Module file extensions libopenmpt loads (cache-first below). The list between the markers is
 // rewritten from the shipped wasm by scripts/gen-module-formats.mjs (this file is not bundled).
@@ -38,46 +28,141 @@ const isModulePath = (pathname) => {
   return m !== null && MODULE_EXTENSION_SET.has(m[1].toLowerCase());
 };
 
+// The scope (base path) the worker was registered with.
+const getBase = () => {
+  const scope = self.registration.scope || '/';
+  return scope.endsWith('/') ? scope : scope + '/';
+};
+
+/**
+ * Whether the URL names its content, so the response can never go stale:
+ *   - Vite's `assets/<name>-<hash>.<ext>`;
+ *   - anything with a content-hash `?v=` (the shaders, textures, worklets, libopenmpt, IRs).
+ * Cache-first is safe for these, and only these, among the app's own files.
+ */
+const isContentAddressed = (url) =>
+  /\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/i.test(url.pathname) || /(?:^|&)v=[0-9a-f]{6,64}(?:&|$)/i.test(url.search.slice(1));
+
+/** Files that must always come from the network: the build identity and the worker itself. */
+const isNeverCached = (url) => /\/(?:version\.json|sw\.js)$/i.test(url.pathname);
+
+const putInCache = async (request, response) => {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response);
+  } catch {
+    // Quota, or a response the cache refuses: serving it matters more than keeping it.
+  }
+};
+
 self.addEventListener('install', (event) => {
+  if (IS_DEV) {
+    self.skipWaiting();
+    return;
+  }
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(getPrecacheUrls()))
+    (async () => {
+      const base = getBase();
+      const cache = await caches.open(CACHE_NAME);
+      // `reload` skips the HTTP cache: the shell this worker serves offline must be the one on the server now.
+      await Promise.all(
+        [base, base + 'index.html'].map(async (url) => {
+          const response = await fetch(new Request(url, { cache: 'reload' }));
+          if (!response.ok) throw new Error(`precache ${url}: ${response.status}`);
+          await cache.put(url, response);
+        }),
+      );
+    })(),
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    (async () => {
+      const keys = await caches.keys();
+      // Only our own generations: other apps on this origin keep their caches.
+      await Promise.all(
+        keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k)),
+      );
+      await self.clients.claim();
+      // Tell open pages a new build is in charge; they re-check version.json and offer a reload.
+      const clients = await self.clients.matchAll({ type: 'window' });
+      for (const client of clients) client.postMessage({ type: 'xasm-sw-activated', buildId: BUILD_ID });
+    })(),
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  // Cache module files (every extension libopenmpt loads) and WASM
-  const url = new URL(event.request.url);
-  const isLibOpenMPT = /\/worklets\/libopenmpt-worklet\.(js|wasm)$/i.test(url.pathname);
-  const isModuleFile = /\.wasm$/i.test(url.pathname) || isModulePath(url.pathname);
+  if (IS_DEV) return;
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  // Range requests (<video>, <audio>) get 206 partials the cache cannot store.
+  if (request.headers.has('range')) return;
 
-  if (isLibOpenMPT || isModuleFile) {
-    // Cache-first for module files
+  const url = new URL(request.url);
+  if (isNeverCached(url)) return;
+
+  const sameOrigin = url.origin === self.location.origin;
+
+  // Module files (any extension libopenmpt loads, from any origin) and .wasm: the user's song at a URL
+  // does not change between plays, and the wasm is addressed by its ?v= hash.
+  if (isModulePath(url.pathname) || /\.wasm$/i.test(url.pathname)) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
+      caches.match(request).then((cached) => {
         if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
+        return fetch(request).then((response) => {
+          if (response.ok) event.waitUntil(putInCache(request, response.clone()));
           return response;
         });
-      })
+      }),
     );
-  } else {
-    // Network-first for everything else
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request).then((r) => r || new Response('Offline', { status: 503 })))
-    );
+    return;
   }
+
+  if (!sameOrigin) return;
+
+  // Navigations: network-first, so a reload always gets the newest index.html; the last good copy
+  // answers when the network is gone (offline reload).
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).then(
+        (response) => {
+          if (response.ok) event.waitUntil(putInCache(getBase() + 'index.html', response.clone()));
+          return response;
+        },
+        async () =>
+          (await caches.match(getBase() + 'index.html')) ||
+          (await caches.match(getBase())) ||
+          new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }),
+      ),
+    );
+    return;
+  }
+
+  // Content-addressed files never change under their URL: cache-first, filled on first use, so the
+  // app boots offline after one online visit.
+  if (isContentAddressed(url)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok) event.waitUntil(putInCache(request, response.clone()));
+          return response;
+        });
+      }),
+    );
+    return;
+  }
+
+  // Everything else of ours (manifest, icons, an unversioned file): network-first, last good copy offline.
+  event.respondWith(
+    fetch(request).then(
+      (response) => {
+        if (response.ok) event.waitUntil(putInCache(request, response.clone()));
+        return response;
+      },
+      async () => (await caches.match(request)) || new Response('Offline', { status: 503 }),
+    ),
+  );
 });

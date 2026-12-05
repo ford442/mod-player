@@ -162,7 +162,10 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => ({
       }
       set({ roots, entriesById, isHydrated: true });
     } catch (err) {
-      console.error('[LibraryStore] Hydration failed', err);
+      // Blocked or full storage (private mode, a policy, a quota) is a condition, not a crash: the library works
+      // for this session from memory, empty, and nothing retries a read that cannot succeed (#564).
+      console.warn('[LibraryStore] Local library unavailable — continuing with an empty one for this session', err);
+      set({ isHydrated: true });
     } finally {
       set({ isLoading: false });
     }

@@ -46,7 +46,7 @@ struct BezelUniforms {
 
 //#include "lib/spectrum_chassis.wgsl"
 
-// Window geometry of public/bezel.png in uv space (y up): centre and per-axis
+// Window geometry of public/bezel.jpg in uv space (y up): centre and per-axis
 // radii of the circular window, measured from the image. The plate is the
 // bright region outside it.
 const WINDOW_CENTER: vec2<f32> = vec2<f32>(0.5, 0.4924);
@@ -57,7 +57,7 @@ const WINDOW_MEAN_RADIUS: f32 = 0.443;
 const BAR_REACH: f32 = 0.065;
 const PI: f32 = 3.14159265;
 
-// The two rounded-square buttons on the top corners of bezel.png.
+// The two rounded-square buttons on the top corners of bezel.jpg.
 const BUTTON_LEFT: vec2<f32> = vec2<f32>(0.120, 0.894);
 const BUTTON_RIGHT: vec2<f32> = vec2<f32>(0.877, 0.894);
 const BUTTON_HALF: f32 = 0.026;

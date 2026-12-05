@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { ALL_SHADER_IDS, IS_PUBLIC_MODE, IS_SHADER_DEBUG, PUBLIC_DEFAULT_SHADER } from '../appConfig';
 import { detectRuntimeBase } from '../src/lib/paths';
 import { toApiUrl } from './storageApi';
@@ -28,14 +28,14 @@ export interface ShareParseResult {
 }
 
 const ShareStateSchema = z.object({
-  mod: z.string().url().optional(),
-  shader: z.string().optional(),
-  order: z.number().int().nonnegative().optional(),
-  row: z.number().int().nonnegative().optional(),
-  palette: z.enum(['instrument', 'pitch']).optional(),
-  lite: z.union([z.literal(0), z.literal(1)]).optional(),
-  media: z.string().url().optional(),
-  colorPalette: z.number().int().min(0).max(5).optional(),
+  mod: z.optional(z.url()),
+  shader: z.optional(z.string()),
+  order: z.optional(z.int().check(z.nonnegative())),
+  row: z.optional(z.int().check(z.nonnegative())),
+  palette: z.optional(z.enum(['instrument', 'pitch'])),
+  lite: z.optional(z.union([z.literal(0), z.literal(1)])),
+  media: z.optional(z.url()),
+  colorPalette: z.optional(z.int().check(z.gte(0), z.lte(5))),
 });
 
 // Wrapped shapes first: every ShareStateSchema field is optional, so the bare schema matches any
@@ -277,7 +277,7 @@ export async function createShareCode(state: PlayerShareState): Promise<string |
     if (!response.ok) return null;
     const payload: unknown = await response.json();
     const codeSchema = z.object({
-      code: z.string().min(4).max(64),
+      code: z.string().check(z.minLength(4), z.maxLength(64)),
     });
     const parsed = codeSchema.safeParse(payload);
     return parsed.success ? parsed.data.code : null;

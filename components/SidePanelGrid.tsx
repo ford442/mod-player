@@ -5,8 +5,7 @@ import { Panel } from './Panel';
 import { cn } from '../utils/cn';
 import { MidiControlsPanel } from './MidiControlsPanel';
 import { MidiOutPanelLazy } from './MidiOutPanelLazy';
-import { ExportPanel } from './ExportPanel';
-import { InstrumentPanel } from './InstrumentPanel';
+import { ExportPanelLazy, InstrumentPanelLazy } from './LazyPanels';
 import { FX_RACK_ENABLED, IS_PUBLIC_MODE, LIGHT_THEMES } from '../appConfig';
 import { FxRackPanelLazy } from './fx/FxRackPanelLazy';
 import { usePlayerEngine, usePlayerEngineInstance } from '../hooks/usePlayerEngine';
@@ -112,7 +111,7 @@ export function SidePanelGrid() {
         )}
         {showInstruments && showDevSurface && (
           <Panel variant="bezel" title="Instruments" titleAccent>
-            <InstrumentPanel
+            <InstrumentPanelLazy
               table={instrumentTable}
               instrumentPalette={instrumentPalette}
               shaderFile={shaderFile}
@@ -135,7 +134,7 @@ export function SidePanelGrid() {
         )}
         {showDevSurface && (
           <Panel variant="bezel" title="Export" titleAccent>
-            <ExportPanel
+            <ExportPanelLazy
               isModuleLoaded={isModuleLoaded}
               isDarkMode={isDarkMode}
               moduleFileName={moduleFileName}

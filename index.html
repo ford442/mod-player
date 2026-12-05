@@ -16,8 +16,10 @@
   <title>MOD Player Pro</title>
   <link rel="stylesheet" href="./index.css">
   <link rel="manifest" href="./manifest.json">
-  <!-- Empty favicon: without a rel=icon, Chrome requests /favicon.ico at the host root, which 404s (console error on every first load). The 192 px PNG is ~9.6 MB, so it is not used here (#561). -->
-  <link rel="icon" href="data:,">
+  <!-- An explicit rel=icon stops Chrome requesting /favicon.ico at the host root (a 404 console error on every first load, #561).
+       The icons were 2112x2016 / 10 MB each until #564; favicon-32.png is under 1 kB. -->
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
 </head>
 
 <body class="bg-gray-900 text-gray-200">

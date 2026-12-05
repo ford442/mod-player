@@ -8,7 +8,8 @@
  * instead of destructuring e.data blindly.
  */
 
-import { z } from 'zod';
+// zod/mini (#564): the classic API added ~70 kB of schema + JSON-schema code to the first load.
+import * as z from 'zod/mini';
 import {
   LEGACY_LOAD_SPEC,
   MAIN_TO_WORKLET,
@@ -38,10 +39,10 @@ function isWasmMemory(value: unknown): value is WebAssembly.Memory {
   return typeof WebAssembly !== 'undefined' && value instanceof WebAssembly.Memory;
 }
 
-function zodForKind(spec: FieldSpec): z.ZodType {
+function zodForKind(spec: FieldSpec): z.ZodMiniType {
   switch (spec.kind) {
     case 'nonNegInt':
-      return z.number().int().nonnegative();
+      return z.int().check(z.nonnegative());
     case 'finite':
       return z.number();
     case 'boolean':
@@ -49,7 +50,7 @@ function zodForKind(spec: FieldSpec): z.ZodType {
     case 'string':
       return z.string();
     case 'nonEmptyString':
-      return z.string().min(1);
+      return z.string().check(z.minLength(1));
     case 'arrayBuffer':
       return z.custom<ArrayBuffer>((v) => v instanceof ArrayBuffer, { message: 'expected ArrayBuffer' });
     case 'modulePayload':
@@ -68,12 +69,12 @@ function zodForKind(spec: FieldSpec): z.ZodType {
     }
     case 'finiteArray': {
       const array = z.array(z.number());
-      return spec.maxLength === undefined ? array : array.max(spec.maxLength);
+      return spec.maxLength === undefined ? array : array.check(z.maxLength(spec.maxLength));
     }
     case 'pcmChannels':
       return z.union([z.literal(1), z.literal(2)]);
     case 'positiveInt':
-      return z.number().int().positive();
+      return z.int().check(z.positive());
     case 'messagePort':
       return z.custom<MessagePort>(isMessagePort, { message: 'port must be a MessagePort' });
     case 'wasmMemory':
@@ -85,25 +86,25 @@ function zodForKind(spec: FieldSpec): z.ZodType {
   }
 }
 
-function zodMessage(type: string | undefined, spec: MessageSpec): z.ZodObject {
-  const shape: Record<string, z.ZodType> = {
-    type: type === undefined ? z.undefined().optional() : z.literal(type),
+function zodMessage(type: string | undefined, spec: MessageSpec): z.ZodMiniObject {
+  const shape: Record<string, z.ZodMiniType> = {
+    type: type === undefined ? z.optional(z.undefined()) : z.literal(type),
   };
   for (const [name, field] of Object.entries(spec.fields)) {
     const schema = zodForKind(field);
-    shape[name] = field.optional ? schema.optional() : schema;
+    shape[name] = field.optional ? z.optional(schema) : schema;
   }
   return spec.passthrough ? z.looseObject(shape) : z.object(shape);
 }
 
 function zodUnion(table: { readonly [type: string]: MessageSpec }) {
   const members = Object.entries(table).map(([type, spec]) => zodMessage(type, spec));
-  return z.discriminatedUnion('type', members as [z.ZodObject, ...z.ZodObject[]]);
+  return z.discriminatedUnion('type', members as [z.ZodMiniObject, ...z.ZodMiniObject[]]);
 }
 
 // ── Worklet → main (incoming on node.port.onmessage) ─────────────────
 
-export const workletToMainMessageSchema = zodUnion(WORKLET_TO_MAIN_SPEC) as unknown as z.ZodType<WorkletToMainMessage>;
+export const workletToMainMessageSchema = zodUnion(WORKLET_TO_MAIN_SPEC) as unknown as z.ZodMiniType<WorkletToMainMessage>;
 
 export type WorkletAudioDiagMessage = Extract<WorkletToMainMessage, { type: typeof WORKLET_TO_MAIN.audioDiag }>;
 export type WorkletCreateHeapMessage = Extract<WorkletToMainMessage, { type: typeof WORKLET_TO_MAIN.createHeap }>;
@@ -152,10 +153,10 @@ export function parseWorkletToMainMessageOrWarn(
 
 // ── Main → worklet (outgoing + worklet receive validation) ───────────
 
-export const mainToWorkletMessageSchema = zodUnion(MAIN_TO_WORKLET_SPEC) as unknown as z.ZodType<MainToWorkletMessage>;
+export const mainToWorkletMessageSchema = zodUnion(MAIN_TO_WORKLET_SPEC) as unknown as z.ZodMiniType<MainToWorkletMessage>;
 
 /** Legacy no-type load shim used by some callers. */
-const legacyLoadMessageSchema = zodMessage(undefined, LEGACY_LOAD_SPEC) as unknown as z.ZodType<LegacyLoadMessage>;
+const legacyLoadMessageSchema = zodMessage(undefined, LEGACY_LOAD_SPEC) as unknown as z.ZodMiniType<LegacyLoadMessage>;
 
 export type ParseMainToWorkletResult =
   | WorkletProtocolParseResult<MainToWorkletMessage>

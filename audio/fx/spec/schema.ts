@@ -7,7 +7,7 @@
  * permutation of FX_MODULE_IDS. Persisted state, presets, MIDI-set values and
  * export snapshots all pass through it.
  */
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import {
   DEFAULT_FX_ORDER,
   FX_MODULE_IDS,
@@ -18,34 +18,36 @@ import { FX_PARAM_SPECS, clampToSpec, defaultParams, type ParamSpec } from './pa
 
 export const FX_STATE_VERSION = 1;
 
-function paramSchema(spec: ParamSpec): z.ZodType<unknown> {
+// zod/mini (#564): the classic API pulled ~70 kB of schema/JSON-schema machinery into the first load.
+function paramSchema(spec: ParamSpec): z.ZodMiniType<unknown> {
   switch (spec.kind) {
     case 'number':
-      return z
-        .number()
-        .catch(spec.default)
-        .transform((v) => clampToSpec(spec, v));
+      return z.pipe(
+        z.catch(z.number(), spec.default),
+        z.transform((v) => clampToSpec(spec, v)),
+      );
     case 'bool':
-      return z.boolean().catch(spec.default);
+      return z.catch(z.boolean(), spec.default);
     case 'enum': {
       const values = spec.options.map((o) => o.value);
-      return z
-        .string()
-        .catch(spec.default)
-        .transform((v) => (values.includes(v) ? v : spec.default));
+      return z.pipe(
+        z.catch(z.string(), spec.default),
+        z.transform((v) => (values.includes(v) ? v : spec.default)),
+      );
     }
   }
 }
 
 function moduleSchema(id: FxModuleId) {
-  const shape: Record<string, z.ZodType<unknown>> = {};
+  const shape: Record<string, z.ZodMiniType<unknown>> = {};
   for (const spec of FX_PARAM_SPECS[id]) shape[spec.key] = paramSchema(spec);
-  return z
-    .object({
-      enabled: z.boolean().catch(false),
-      params: z.object(shape).catch(() => defaultParams(id) as unknown as Record<string, unknown>),
-    })
-    .catch(() => ({ enabled: false, params: defaultParams(id) as unknown as Record<string, unknown> }));
+  return z.catch(
+    z.object({
+      enabled: z.catch(z.boolean(), false),
+      params: z.catch(z.object(shape), () => defaultParams(id) as unknown as Record<string, unknown>),
+    }),
+    () => ({ enabled: false, params: defaultParams(id) as unknown as Record<string, unknown> }),
+  );
 }
 
 function repairOrder(order: unknown): FxModuleId[] {
@@ -66,11 +68,12 @@ const modulesShape = Object.fromEntries(FX_MODULE_IDS.map((id) => [id, moduleSch
 };
 
 const FxRackStateSchema = z.object({
-  version: z.literal(FX_STATE_VERSION).catch(FX_STATE_VERSION),
-  enabled: z.boolean().catch(true),
-  order: z.unknown().optional().transform(repairOrder),
-  modules: z.object(modulesShape).catch(
-    () => z.object(modulesShape).parse({}) as z.infer<z.ZodObject<typeof modulesShape>>,
+  version: z.catch(z.literal(FX_STATE_VERSION), FX_STATE_VERSION),
+  enabled: z.catch(z.boolean(), true),
+  order: z.pipe(z.optional(z.unknown()), z.transform(repairOrder)),
+  modules: z.catch(
+    z.object(modulesShape),
+    () => z.object(modulesShape).parse({}) as z.infer<z.ZodMiniObject<typeof modulesShape>>,
   ),
 });
 

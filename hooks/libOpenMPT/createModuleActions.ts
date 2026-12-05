@@ -16,6 +16,7 @@ import {
 import type { LibOpenMPTRefs, LibOpenMPTSetters, TransportPort } from './types';
 import { publishSongBytes } from '../../utils/songIdentity';
 import { createLogger } from '../../utils/log';
+import { describeLoadError } from '../../utils/moduleLoadError';
 
 const log = createLogger('Module');
 
@@ -203,9 +204,8 @@ export function createProcessModuleData(deps: ModuleActionsDeps) {
       openModule = parsed.openModule ?? null;
     } catch (err) {
       if (superseded()) return;
-      const message = err instanceof Error ? err.message : 'Module parse failed';
       console.error(`[processModuleData] Parse failed (${fileName}):`, err);
-      setStatus(`Error: ${message}`);
+      setStatus(`Error: ${describeLoadError(err, fileName, fileDataCopy.byteLength)}`);
       transport.send('loadFailed');
       return;
     } finally {

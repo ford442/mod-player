@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { detectRuntimeBase } from '../src/lib/paths';
 import { getLocalCatalogSongs, getLocalShaderCatalog } from './localCatalog';
 import { isSupportedModuleFileName, isSupportedModuleUrl } from './moduleFormats';
@@ -13,36 +13,36 @@ const storageBaseUrl = (() => {
   return '';
 })();
 
-const SongSchema = z.object({
-  id: z.union([z.string(), z.number()]).optional(),
-  fileName: z.string().optional(),
-  filename: z.string().optional(),
-  title: z.string().optional(),
-  artist: z.string().optional(),
-  author: z.string().optional(),
-  duration: z.number().optional(),
-  durationSeconds: z.number().optional(),
-  downloadUrl: z.string().optional(),
-  download_url: z.string().optional(),
-  url: z.string().optional(),
-}).passthrough();
+const SongSchema = z.looseObject({
+  id: z.optional(z.union([z.string(), z.number()])),
+  fileName: z.optional(z.string()),
+  filename: z.optional(z.string()),
+  title: z.optional(z.string()),
+  artist: z.optional(z.string()),
+  author: z.optional(z.string()),
+  duration: z.optional(z.number()),
+  durationSeconds: z.optional(z.number()),
+  downloadUrl: z.optional(z.string()),
+  download_url: z.optional(z.string()),
+  url: z.optional(z.string()),
+});
 
 // Numeric rating fields are nullish: the live /api/shaders sends `rating: null` for unrated shaders
 // (which z.number().optional() rejected, logging "degraded mode" on every first load, #561).
-const ShaderSchema = z.object({
+const ShaderSchema = z.looseObject({
   id: z.union([z.string(), z.number()]),
-  name: z.string().optional(),
-  shader_name: z.string().optional(),
-  rating: z.number().nullish(),
-  averageRating: z.number().nullish(),
-  average_rating: z.number().nullish(),
-  score: z.number().nullish(),
-  votes: z.number().nullish(),
-  voteCount: z.number().nullish(),
-  vote_count: z.number().nullish(),
-  userRating: z.number().nullish(),
-  user_rating: z.number().nullish(),
-}).passthrough();
+  name: z.optional(z.string()),
+  shader_name: z.optional(z.string()),
+  rating: z.nullish(z.number()),
+  averageRating: z.nullish(z.number()),
+  average_rating: z.nullish(z.number()),
+  score: z.nullish(z.number()),
+  votes: z.nullish(z.number()),
+  voteCount: z.nullish(z.number()),
+  vote_count: z.nullish(z.number()),
+  userRating: z.nullish(z.number()),
+  user_rating: z.nullish(z.number()),
+});
 
 const SongListSchema = z.union([
   z.array(SongSchema),
@@ -75,11 +75,11 @@ const ShaderRateResponseSchema = z.union([
 
 const SyncResponseSchema = z.union([
   z.null(),
-  z.object({
-    ok: z.boolean().optional(),
-    synced: z.number().int().nonnegative().optional(),
-    message: z.string().optional(),
-  }).passthrough(),
+  z.looseObject({
+    ok: z.optional(z.boolean()),
+    synced: z.optional(z.int().check(z.nonnegative())),
+    message: z.optional(z.string()),
+  }),
 ]);
 
 export class SchemaMismatchError extends Error {
@@ -173,22 +173,58 @@ function unwrapShaderRateResponse(parsed: Exclude<z.infer<typeof ShaderRateRespo
 }
 
 /**
- * Fetch JSON from the storage API. Returns null on 404/network errors so callers
+ * How long the library may take (#564). Without a limit a hung API (a stalled connection, a proxy that never
+ * answers) leaves a query pending for ever: the list shows "loading" instead of the built-in catalog, and a
+ * save button spins until the tab is closed. Reads degrade to the local catalog; writes say what happened.
+ */
+export const API_READ_TIMEOUT_MS = 8_000;
+export const API_WRITE_TIMEOUT_MS = 20_000;
+
+export class ApiTimeoutError extends Error {
+  constructor(public readonly timeoutMs: number) {
+    super('The library did not answer in time. Try again in a moment.');
+    this.name = 'ApiTimeoutError';
+  }
+}
+
+/** `fetch` that gives up after `timeoutMs`; `read` also runs under the same limit (a body can stall too). */
+async function fetchWithTimeout<T>(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  read: (response: Response) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  try {
+    return await read(await fetch(url, { ...init, signal: controller.signal }));
+  } catch (error) {
+    if (timedOut) throw new ApiTimeoutError(timeoutMs);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Fetch JSON from the storage API. Returns null on 404/network errors/timeouts so callers
  * can degrade gracefully (empty playlist / shader catalog).
  */
 async function fetchJsonGraceful(url: string, label: string): Promise<unknown | null> {
   try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+    return await fetchWithTimeout(url, { method: 'GET', headers: { Accept: 'application/json' } }, API_READ_TIMEOUT_MS, async (response) => {
+      if (!response.ok) {
+        console.warn(`[storageApi] ${label} not reachable (${response.status}). Degraded mode active.`);
+        return null;
+      }
+      return (await response.json()) as unknown;
     });
-    if (!response.ok) {
-      console.warn(`[storageApi] ${label} not reachable (${response.status}). Degraded mode active.`);
-      return null;
-    }
-    return await response.json();
   } catch (error) {
-    console.warn(`[storageApi] ${label} network error — degraded mode active:`, error);
+    console.warn(`[storageApi] ${label} ${error instanceof ApiTimeoutError ? 'timed out' : 'network error'} — degraded mode active:`, error);
     return null;
   }
 }
@@ -262,14 +298,19 @@ export async function fetchShaders(): Promise<ShaderMeta[]> {
 }
 
 export async function rateShader(id: string, score: number): Promise<ShaderMeta | null> {
-  const response = await fetch(toApiUrl(`/api/shaders/${encodeURIComponent(id)}/rate`), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
+  const response = await fetchWithTimeout(
+    toApiUrl(`/api/shaders/${encodeURIComponent(id)}/rate`),
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ score }),
     },
-    body: JSON.stringify({ score }),
-  });
+    API_WRITE_TIMEOUT_MS,
+    async (r) => r,
+  );
   if (!response.ok) {
     throw new Error(`failed to rate shader (${response.status})`);
   }
@@ -289,13 +330,13 @@ export async function rateShader(id: string, score: number): Promise<ShaderMeta 
 
 // ─── Save Song ───────────────────────────────────────────────────────────────
 
-const SongSaveRequestSchema = z.object({
-  title: z.string().min(1),
-  fileName: z.string().optional(),
-  format: z.string().optional(),
-  channelCount: z.number().int().positive().optional(),
-  durationSeconds: z.number().nonnegative().optional(),
-}).passthrough();
+const SongSaveRequestSchema = z.looseObject({
+  title: z.string().check(z.minLength(1)),
+  fileName: z.optional(z.string()),
+  format: z.optional(z.string()),
+  channelCount: z.optional(z.int().check(z.positive())),
+  durationSeconds: z.optional(z.number().check(z.nonnegative())),
+});
 
 export type SongSaveRequest = z.infer<typeof SongSaveRequestSchema>;
 
@@ -307,14 +348,19 @@ export async function saveSong(req: SongSaveRequest): Promise<RemoteSong> {
   if (!validated.success) {
     throw new Error('Invalid save request: title is required');
   }
-  const response = await fetch(toApiUrl('/api/songs'), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
+  const response = await fetchWithTimeout(
+    toApiUrl('/api/songs'),
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(validated.data),
     },
-    body: JSON.stringify(validated.data),
-  });
+    API_WRITE_TIMEOUT_MS,
+    async (r) => r,
+  );
   if (response.status === 409) {
     throw new Error('This module is already in your library.');
   }
@@ -336,13 +382,18 @@ export async function syncLibrary(): Promise<SyncLibraryResult> {
   if (!navigator.onLine) {
     throw new Error('You are offline. Connect to the internet and try again.');
   }
-  const response = await fetch(toApiUrl('/api/admin/sync'), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
+  const response = await fetchWithTimeout(
+    toApiUrl('/api/admin/sync'),
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
     },
-  });
+    API_WRITE_TIMEOUT_MS,
+    async (r) => r,
+  );
   if (response.status === 401 || response.status === 403) {
     throw new Error('Admin access required to trigger a library sync.');
   }

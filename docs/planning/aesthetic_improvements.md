@@ -6,7 +6,7 @@
 - **Issue**: Cells render fully opaque over frosted chassis → loses translucency/depth.
 
 ## Goals
-1. **Accurate White Bezel Surround**: Perfect pixel alignment with `bezel-square.png`.
+1. **Accurate White Bezel Surround**: Perfect pixel alignment with `bezel-square.jpg`.
 2. **Translucent Frosted Caps**: Like `/projects/ui_componants` experiment (glass + subsurface scattering).
 3. **Layered Depth**: Bezel → Chassis → Semi-transparent Caps → Glows/Emissive.
 
@@ -157,7 +157,7 @@ fn frostedGlass(p: vec2<f32>, baseColor: vec3<f32>, glow: f32) -> vec4<f32> {
 
 ## Visual Mockup References
 - `/projects/ui_componants/pattern_experiment.mp4`
-- Bezel: `bezel-square.png` (exact bounds)
+- Bezel: `bezel-square.jpg` (exact bounds)
 - Target: Frosted glass keys over chassis → infinite depth illusion.
 
 ---

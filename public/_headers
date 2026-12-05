@@ -1,12 +1,30 @@
-# Cloudflare Pages / Netlify-style headers (mirrors public/.htaccess COOP/COEP).
-# Apache deploy uses public/.htaccess copied into dist/ by Vite.
+# Cloudflare Pages / Netlify-style headers (mirrors public/.htaccess COOP/COEP and, as far as a
+# path-only host can express it, its cache policy). The Apache deploy uses public/.htaccess copied
+# into dist/ by Vite; that file is the policy of record and also keys on the `?v=` content hash,
+# which this format cannot match.
+#
+# No `Cache-Control` under `/*`: when several rules match, these hosts join the values of a header
+# ("no-cache, public, max-age=…"), so the revalidated entry points are listed by exact path instead
+# and anything unlisted keeps the host's own default (revalidate on both Pages and Netlify).
 
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
 
 /version.json
   Cache-Control: no-cache
+
+/manifest.json
+  Cache-Control: no-cache
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

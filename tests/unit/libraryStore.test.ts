@@ -88,3 +88,38 @@ describe('filterAndSearchEntries', () => {
     expect(filterAndSearchEntries(big, 'track 1999', 'all').map((e) => e.id)).toEqual(['1999']);
   });
 });
+
+describe('hydrate with storage that throws (#564)', () => {
+  it('continues with an empty library, warns instead of erroring, and does not retry a read that cannot succeed', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    vi.doMock('../../utils/localLibraryDb', async (importOriginal) => ({
+      ...(await importOriginal<Record<string, unknown>>()),
+      loadLibraryRoots: vi.fn(async () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      }),
+      loadLibraryEntries: vi.fn(async () => []),
+    }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { useLibraryStore } = await import('../../store/libraryStore');
+      await useLibraryStore.getState().hydrate();
+      const state = useLibraryStore.getState();
+      expect(state.isHydrated).toBe(true);
+      expect(state.isLoading).toBe(false);
+      expect(Object.keys(state.entriesById)).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('[LibraryStore]'), expect.anything());
+      expect(error).not.toHaveBeenCalled();
+      // Hydrated means done: a second call does not touch the storage again.
+      const dbModule = await import('../../utils/localLibraryDb');
+      await useLibraryStore.getState().hydrate();
+      expect(vi.mocked(dbModule.loadLibraryRoots)).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+      vi.doUnmock('../../utils/localLibraryDb');
+      vi.resetModules();
+    }
+  });
+});

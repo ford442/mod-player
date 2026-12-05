@@ -358,6 +358,76 @@ jobs:
         run: |
           if [ -f /tmp/preview-playhead.pid ]; then kill $(cat /tmp/preview-playhead.pid) 2>/dev/null || true; fi
 
+  # #564: what happens when things go wrong, on the production build — a render error in every
+  # boundary, a redeploy under an open tab and a returning browser, and the edge-case matrix
+  # (bad files, a dead library API, blocked storage, a removed output device, …).
+  resilience-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set up Playwright Chromium
+        uses: ./.github/actions/setup-playwright
+
+      - name: Build
+        run: VITE_APP_BASE_PATH=/ npm run build
+
+      - name: Start preview server
+        run: |
+          npm run preview -- --port 4173 --host 127.0.0.1 &
+          echo $! > /tmp/preview-resilience.pid
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4173/ >/dev/null; then echo "preview ready"; exit 0; fi
+            sleep 2
+          done
+          echo "preview failed to start"; exit 1
+
+      - name: Error boundaries (injected render error in each; audio controls stay usable)
+        run: BASE_URL=http://127.0.0.1:4173 OUTPUT_DIR=./artifacts/boundary-smoke npm run smoke:boundaries
+
+      - name: Redeploy (open tab and returning browser end on the new build, no hard refresh)
+        run: DIST=dist OUTPUT_DIR=./artifacts/redeploy-smoke npm run smoke:redeploy
+
+      - name: Edge cases
+        run: DIST=dist OUTPUT_DIR=./artifacts/edge-case-smoke npm run smoke:edge
+
+      # A short run keeps the harness from rotting. Report-only: a shared CI CPU starves the audio thread, and there is
+      # no GPU, so neither the frame-rate nor the underrun verdict means anything here (docs/SOAK.md).
+      - name: Soak harness (short, report only)
+        run: DIST=dist OUTPUT_DIR=./artifacts/soak SOAK_MINUTES=0.5 SOAK_LOADS=5 SOAK_SWITCHES=5 SOAK_RENDERER=html SOAK_REPORT_ONLY=1 npm run soak
+
+      - name: Upload resilience artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resilience-smoke
+          path: |
+            artifacts/boundary-smoke/
+            artifacts/redeploy-smoke/*.json
+            artifacts/redeploy-smoke/*.png
+            artifacts/edge-case-smoke/*.json
+            artifacts/edge-case-smoke/*.md
+            artifacts/edge-case-smoke/*.png
+            artifacts/soak/report.*
+          retention-days: 5
+
+      - name: Stop preview server
+        if: always()
+        run: |
+          if [ -f /tmp/preview-resilience.pid ]; then kill $(cat /tmp/preview-resilience.pid) 2>/dev/null || true; fi
+
   # The libopenmpt build script (and the flag/source libs it sources) is only run by
   # js-libopenmpt-rebuild (path-filtered), so lint it on every PR. Needs no emsdk.
   build-scripts:
