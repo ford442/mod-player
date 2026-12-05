@@ -95,6 +95,11 @@ def probe_live_coi(host: str, *, timeout: float = 15.0) -> list[tuple[str, CoiRe
                 error = None
             except Exception as exc:  # noqa: BLE001 — report any network failure as a failed probe
                 resp, error = None, exc
+                # test.1ink.us resets connections right after a burst (the byte-for-byte verification that runs
+                # just before this probe): wait and try again before calling the site not isolated (#564).
+                if attempt < 4:
+                    time.sleep(5.0 * attempt)
+                    continue
                 break
             # test.1ink.us answers a burst of requests with 429 (#561): wait it out instead of failing the probe.
             if resp.status_code != 429 or attempt == 4:
