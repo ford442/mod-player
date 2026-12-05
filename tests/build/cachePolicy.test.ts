@@ -197,6 +197,10 @@ describe('scripts/check-cache-headers.mjs', () => {
     expect(evaluateResponse(probe, res(200, { 'cache-control': 'no-cache', etag: '"a"', expires: 'Fri, 01 Jan 2100 00:00:00 GMT' })).join()).toMatch(/Expires is in the future/);
     expect(evaluateResponse({ ...probe, expect: 'immutable' }, res(200, { 'cache-control': 'public, max-age=60, immutable' })).join()).toMatch(/should be/);
     expect(evaluateResponse({ ...probe, expect: 'missing' }, res(404, { 'cache-control': 'no-cache' }))).toEqual([]);
+    // a host whose ErrorDocument is an absolute URL answers a missing file with a redirect: fine; a 200 or an immutable error is not
+    expect(evaluateResponse({ ...probe, expect: 'missing' }, res(302, { location: 'https://example.org/404' }))).toEqual([]);
+    expect(evaluateResponse({ ...probe, expect: 'missing' }, res(200, { 'cache-control': 'no-cache' })).join()).toMatch(/expected 404/);
+    expect(evaluateResponse({ ...probe, expect: 'missing' }, res(404, { 'cache-control': 'public, max-age=31536000, immutable' })).join()).toMatch(/immutable/);
     expect(evaluateResponse(probe, res(500, {}))).toEqual(['expected 200, got 500']);
     expect(evaluateIsolation(res(200, { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' }))).toEqual([]);
     expect(evaluateIsolation(res(200, { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless' })).join()).toMatch(/embedder/);
