@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from deploy_plan import (  # noqa: E402
     check_version_for_deploy,
     is_content_hashed,
+    exact_pass_files,
     is_text_file,
     live_mismatches,
     live_version_problems,
@@ -62,11 +63,19 @@ class SameSizeDecisionTest(unittest.TestCase):
         local = b"const CACHE_NAME = 'mod-player-v9';\n"
         self.assertNotEqual(len(pad_for_server(local)), len(local))
 
-    def test_padding_does_not_count_as_a_difference_for_text_only(self):
-        self.assertTrue(same_content("sw.js", b"abc", b"abc\n"))
-        self.assertTrue(same_content("sw.js", pad_for_server(b"abc"), b"abc"))
+    def test_a_padded_copy_is_never_accepted_as_the_build(self):
+        # #564: one trailing newline broke index.html's SRI digest for libopenmpt-worklet.js on staging, and the
+        # old whitespace-tolerant comparison called it "byte-identical". Exactly equal, or different.
+        self.assertTrue(same_content("sw.js", b"abc", b"abc"))
+        self.assertFalse(same_content("sw.js", b"abc", b"abc\n"))
+        self.assertFalse(same_content("worklets/libopenmpt-worklet.js", pad_for_server(b"abc"), b"abc"))
         self.assertFalse(same_content("a.wasm", b"abc", b"abc\n"))
         self.assertFalse(same_content("sw.js", b"abc", b"abd"))
+
+    def test_every_padded_file_gets_an_exact_second_pass(self):
+        decisions = {"worklets/libopenmpt-worklet.js": "pad", "sw.js": "pad", "icon.png": "upload"}
+        self.assertEqual(exact_pass_files(decisions), ["sw.js", "worklets/libopenmpt-worklet.js"])
+        self.assertEqual(exact_pass_files({}), [])
 
 
 class VersionGateTest(unittest.TestCase):
