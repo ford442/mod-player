@@ -16,6 +16,7 @@ from deploy_plan import (  # noqa: E402
     live_version_problems,
     may_skip_upload,
     pad_for_server,
+    plan_same_size_files,
     resolve_profile,
     same_content,
 )
@@ -76,6 +77,53 @@ class SameSizeDecisionTest(unittest.TestCase):
         decisions = {"worklets/libopenmpt-worklet.js": "pad", "sw.js": "pad", "icon.png": "upload"}
         self.assertEqual(exact_pass_files(decisions), ["sw.js", "worklets/libopenmpt-worklet.js"])
         self.assertEqual(exact_pass_files({}), [])
+
+
+class PlanSameSizeFilesTest(unittest.TestCase):
+    """Only a file that changed without changing size is padded (#564): an unchanged one must never be corrupted
+    for the seconds between the two passes, least of all under an immutable `?v=` URL."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        (self.root / "worklets").mkdir()
+        (self.root / "assets").mkdir()
+        (self.root / "sw.js").write_bytes(b"aaaa")
+        (self.root / "worklets" / "same.wasm").write_bytes(b"bbbb")
+        (self.root / "worklets" / "gone.js").write_bytes(b"cccc")
+        (self.root / "worklets" / "grew.js").write_bytes(b"dddd")
+        (self.root / "index.html").write_bytes(b"<html>")
+        (self.root / "assets" / "index-ChYbJfUY.js").write_bytes(b"eeee")
+        self.sizes = {
+            "sw.js": 4,
+            "worklets/same.wasm": 4,
+            "worklets/gone.js": 4,
+            "worklets/grew.js": 5,
+            "index.html": 6,
+            "assets/index-ChYbJfUY.js": 4,
+        }
+
+    def test_without_a_live_copy_every_same_size_file_is_padded(self):
+        self.assertEqual(
+            plan_same_size_files(self.root, self.sizes),
+            {"sw.js": "pad", "worklets/same.wasm": "pad", "worklets/gone.js": "pad"},
+        )
+
+    def test_an_identical_live_copy_needs_nothing(self):
+        live = {"sw.js": b"aaab", "worklets/same.wasm": b"bbbb", "worklets/gone.js": b"cccc"}
+        self.assertEqual(plan_same_size_files(self.root, self.sizes, live.get), {"sw.js": "pad"})
+
+    def test_an_unreadable_live_copy_counts_as_different(self):
+        self.assertEqual(
+            plan_same_size_files(self.root, self.sizes, lambda rel: None),
+            {"sw.js": "pad", "worklets/same.wasm": "pad", "worklets/gone.js": "pad"},
+        )
+
+    def test_html_hashed_assets_and_size_changes_are_never_planned(self):
+        planned = plan_same_size_files(self.root, self.sizes, lambda rel: None)
+        for rel in ("index.html", "assets/index-ChYbJfUY.js", "worklets/grew.js"):
+            self.assertNotIn(rel, planned)
 
 
 class VersionGateTest(unittest.TestCase):
