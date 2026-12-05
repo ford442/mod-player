@@ -1,0 +1,293 @@
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-encoding: gzip
+content-length: 2218
+content-type: text/html
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "14ea-661d90381732c-gzip"
+last-modified: Sat, 05 Dec 2026 01:35:54 GMT
+server: Apache
+vary: Accept-Encoding,User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/index.html
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-encoding: gzip
+content-length: 2218
+content-type: text/html
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "14ea-661d90381732c-gzip"
+last-modified: Sat, 05 Dec 2026 01:35:54 GMT
+server: Apache
+vary: Accept-Encoding,User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/version.json
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-encoding: gzip
+content-length: 146
+content-type: application/json
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "a1-661d90461bb5c-gzip"
+last-modified: Sat, 05 Dec 2026 01:36:09 GMT
+server: Apache
+vary: Accept-Encoding,User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/sw.js
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-length: 7036
+content-type: application/x-javascript; charset=utf-8
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "1b7c-661d904559572"
+last-modified: Sat, 05 Dec 2026 01:36:08 GMT
+server: Apache
+vary: User-Agent,Accept-Encoding
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/manifest.json
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-encoding: gzip
+content-length: 335
+content-type: application/json
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "2e9-661d86ba00e40-gzip"
+last-modified: Sat, 05 Dec 2026 00:53:26 GMT
+server: Apache
+vary: Accept-Encoding,User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/icon-192.png
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-length: 14146
+content-type: image/png
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "3742-661d86b1c80f5"
+last-modified: Sat, 05 Dec 2026 00:53:18 GMT
+server: Apache
+vary: User-Agent,Accept-Encoding
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/icon-512.png
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-length: 94560
+content-type: image/png
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "17160-661d86b27bc6b"
+last-modified: Sat, 05 Dec 2026 00:53:18 GMT
+server: Apache
+vary: User-Agent,Accept-Encoding
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/icon-maskable-512.png
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-length: 42920
+content-type: image/png
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "a7a8-661d86b331723"
+last-modified: Sat, 05 Dec 2026 00:53:19 GMT
+server: Apache
+vary: User-Agent,Accept-Encoding
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/assets/index-DhhgcydG.js
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: public, max-age=31536000, immutable
+content-length: 612833
+content-type: application/x-javascript; charset=utf-8
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:07 GMT
+etag: "959e1-661d7ed4077d0"
+last-modified: Sat, 05 Dec 2026 00:18:06 GMT
+server: Apache
+vary: User-Agent,Accept-Encoding
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/assets/index-Bop_mb_w.css
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: public, max-age=31536000, immutable
+content-encoding: gzip
+content-length: 9878
+content-type: text/css; charset=utf-8
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:08 GMT
+etag: "cceb-661d7ecf0ae96-gzip"
+last-modified: Sat, 05 Dec 2026 00:18:01 GMT
+server: Apache
+vary: Accept-Encoding,User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/shaders/bezel.wgsl?v=1b9480bec7
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: public, max-age=31536000, immutable
+content-encoding: gzip
+content-length: 1884
+content-type: text/wgsl
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:08 GMT
+etag: "14d3-661d86bafcf6e-gzip"
+last-modified: Sat, 05 Dec 2026 00:53:27 GMT
+server: Apache
+vary: Accept-Encoding,User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/bezel-square.jpg?v=c0e9ce8282
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: public, max-age=31536000, immutable
+content-length: 77290
+content-type: image/jpeg
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:08 GMT
+etag: "12dea-661d86aeab0e7"
+last-modified: Sat, 05 Dec 2026 00:53:14 GMT
+server: Apache
+vary: User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/worklets/libopenmpt-worklet.js?v=b004830a08
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: public, max-age=31536000, immutable
+content-length: 51145
+content-type: application/x-javascript; charset=utf-8
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:08 GMT
+etag: "c7c9-661d86ede9299"
+last-modified: Sat, 05 Dec 2026 00:54:21 GMT
+server: Apache
+vary: User-Agent,Accept-Encoding
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/worklets/libopenmpt-worklet.wasm?v=b004830a08
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: public, max-age=31536000, immutable
+content-encoding: gzip
+content-type: application/wasm
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:08 GMT
+etag: "14948d-661d86eee9102-gzip"
+last-modified: Sat, 05 Dec 2026 00:54:22 GMT
+server: Apache
+transfer-encoding: chunked
+vary: Accept-Encoding,User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/shaders/bezel.wgsl
+HTTP 200 OK
+accept-ranges: bytes
+access-control-allow-origin: *
+cache-control: no-cache
+content-encoding: gzip
+content-length: 1884
+content-type: text/wgsl
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+date: Sat, 05 Dec 2026 01:41:08 GMT
+etag: "14d3-661d86bafcf6e-gzip"
+last-modified: Sat, 05 Dec 2026 00:53:27 GMT
+server: Apache
+vary: Accept-Encoding,User-Agent
+  ✓ policy holds
+
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/assets/does-not-exist-mx9qxqjw.js
+HTTP 302 Found
+content-length: 217
+content-type: text/html; charset=iso-8859-1
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+date: Sat, 05 Dec 2026 01:41:08 GMT
+location: https://www.noahcohn.com/404.1ink
+server: Apache
+  ✓ policy holds
+
+────────────────────────────────────────────────────────────────────────
+PASS  index.html (directory request)
+PASS  index.html
+PASS  version.json
+PASS  sw.js
+PASS  manifest.json
+PASS  icon-192.png
+PASS  icon-512.png
+PASS  icon-maskable-512.png
+PASS  entry chunk (hashed)
+PASS  stylesheet (hashed)
+PASS  WGSL shader (?v=)
+PASS  texture (?v=)
+PASS  libopenmpt glue (?v=)
+PASS  libopenmpt wasm (?v=)
+PASS  WGSL shader without ?v= (revalidates)
+PASS  a missing file (404 is never immutable)
+
+16/16 probes match the cache policy on https://test.1ink.us/xm-player/
