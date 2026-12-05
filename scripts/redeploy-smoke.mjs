@@ -210,7 +210,13 @@ async function main() {
     check('returning: a plain navigation lands on commit B', idB2.meta === versionB.sha && idB2.liveSha === versionB.sha, idB2.meta?.slice(0, 12));
     check('returning: B\'s entry chunk and B\'s shaders', idB2.entry !== idA2.entry && idB2.shaderVersion !== idA2.shaderVersion && idB2.shaderHasMarker, `${idA2.shaderVersion} → ${idB2.shaderVersion}`);
     const bad = secondTrace.filter((e) => e.status === 404 || e.status === 0);
-    check('returning: no 404s and no failed requests', bad.length === 0, bad.map((e) => `${e.status} ${e.url.split('/').slice(-2).join('/')}`).join(', '));
+    // Say what failed and whether the same URL was then served: a request the page abandons and repeats is a
+    // different story from one that never arrived. (An aborted worker/worklet script on a slow runner, #564.)
+    const describe = (e, at) => {
+      const later = secondTrace.slice(at + 1).some((o) => o.url === e.url && o.status >= 200 && o.status < 400);
+      return `${e.status} ${e.url.split('/').slice(-2).join('/')}${e.failure ? ` (${e.failure})` : ''}${later ? ' — served later' : ' — never served'}`;
+    };
+    check('returning: no 404s and no failed requests', bad.length === 0, secondTrace.flatMap((e, at) => (e.status === 404 || e.status === 0 ? [describe(e, at)] : [])).join(', '));
     const aNames = [...next.renamed.keys()];
     const stale = secondTrace.filter((e) => aNames.some((n) => e.url.endsWith(`/${n}`)));
     check('returning: nothing asked for A\'s hashed files', stale.length === 0, stale.map((e) => e.url.split('/').pop()).join(', '));

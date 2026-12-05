@@ -60,15 +60,24 @@ def is_text_file(rel: str) -> bool:
 
 
 def same_content(rel: str, local: bytes, live: bytes) -> bool:
-    """Byte-identical, or (text only) identical up to trailing whitespace — the padding pad_for_server adds."""
-    if local == live:
-        return True
-    return is_text_file(rel) and local.rstrip() == live.rstrip()
+    """Byte-identical. No whitespace tolerance (#564): a trailing newline changes a file's SRI digest and breaks the
+    `?v=<content hash>` URL contract, and tolerating it is what let a padded libopenmpt glue pass as "identical"."""
+    return local == live
 
 
 def pad_for_server(data: bytes) -> bytes:
-    """One extra trailing newline: the padded size differs from the remote copy's (== len(data))."""
+    """One extra trailing byte so the padded size differs from the remote copy's (== len(data)).
+
+    A *transitional* payload only: the upload service leaves equal-sized files alone, so a same-size change goes
+    out twice — padded first (the remote copy's size now differs), then exactly (exact_pass_files). Never the
+    final state of a file: SRI-pinned and content-versioned files must be byte-for-byte the build's.
+    """
     return data + b"\n"
+
+
+def exact_pass_files(decisions: dict) -> list:
+    """The files that went out padded and need a second, exact upload."""
+    return sorted(rel for rel, action in decisions.items() if action == "pad")
 
 
 def sha256_bytes(data: bytes) -> str:

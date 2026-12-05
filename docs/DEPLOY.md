@@ -277,6 +277,11 @@ npm run check:cache-headers -- https://test.1ink.us/xm-player/   # headers match
 BASE_URL=https://test.1ink.us/xm-player/ npm run soak            # fps / long tasks / underruns / heap — see docs/SOAK.md
 ```
 
+and, around a deploy, the same redeploy scenario against the real host: `npm run check:redeploy-live -- <url>` opens a tab it
+leaves running and a browser that visits once, prints READY, waits for `version.json` to change (run `npm run deploy` then),
+and checks that the open tab shows the update banner and a plain Reload lands on the new commit, and that the returning
+browser's next plain navigation does too — no failed requests, `index.html` revalidated.
+
 and, on the build itself (no host needed): `npm run smoke:boundaries` (a render error in each boundary),
 `npm run smoke:redeploy` (open tab + returning browser + offline reload across a simulated deploy) and
 `npm run smoke:edge` (bad files, dead library API, blocked storage, …; results in docs/EDGE_CASES.md). CI runs
@@ -290,3 +295,13 @@ the three as the `resilience-smoke` job.
 | `DEPLOY_CLEAN` | `1` | Set `0` to skip remote prune request |
 | `VITE_APP_BASE_PATH` | `/xm-player/` for production build | Asset URLs in `index.html` |
 | `VITE_STORAGE_API_URL` | `https://storage.noahcohn.com` (set in `build:xm-player`) | Library/shader API (`/api/songs`, `/api/shaders`) |
+
+
+## Same-size files and the two-pass upload (#564)
+
+The upload service leaves a file alone when its size equals the remote copy's, so `deploy.py` sends every same-size,
+changed, unhashed file **twice**: first padded by one byte (the remote size now differs), then in a second request with
+its exact bytes. The padded copy is never the final state: `index.html` pins `libopenmpt-worklet.js` with an SRI digest
+and every runtime file's `?v=` names its exact content, so a stray trailing newline stops the engine from loading (it did,
+on staging, before this) — and under the immutable cache policy a wrong copy is cached for a year. `verify_live_content`
+compares every unhashed file byte for byte (no whitespace tolerance), so a copy that is off by one byte fails the deploy.

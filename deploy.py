@@ -56,6 +56,7 @@ from deploy_plan import (  # noqa: E402
     load_version,
     may_skip_upload,
     resolve_profile,
+    exact_pass_files,
     pad_for_server,
 )
 
@@ -318,12 +319,15 @@ def polite_get(url: str, *, attempts: int = 4, pause: float = 0.25) -> Optional[
 
 
 def plan_same_size_files(build_path: Path, skip_sizes: dict) -> dict[str, str]:
-    """Decide each unhashed file whose size equals the remote copy's: "pad" (text) or "upload" (binary).
+    """Decide each unhashed file whose size equals the remote copy's: always "pad".
 
     The upload service leaves equal-sized files alone (proven live in #561: sw.js v8 -> v9 never
     arrived), so size equality alone says nothing. There is no live fetch here (test.1ink.us answers
-    bursts with 429): a same-size text file always goes out with one trailing newline, a same-size
-    binary as is, and verify_live_content proves afterwards that the bytes arrived.
+    bursts with 429): every same-size file goes out padded by one byte, which makes the remote copy's size
+    differ, and then a second upload writes the exact bytes (upload_exact_pass). The padded copy is never
+    the final state (#564): index.html pins libopenmpt-worklet.js with an SRI digest and every runtime file's
+    `?v=` URL names its exact content, so one extra newline broke the engine on staging. verify_live_content
+    proves afterwards, byte for byte, that the exact files arrived.
     """
     decisions: dict[str, str] = {}
     for file in sorted(build_path.rglob("*")):
@@ -333,8 +337,46 @@ def plan_same_size_files(build_path: Path, skip_sizes: dict) -> dict[str, str]:
         if is_html(rel_s) or is_content_hashed(rel_s):
             continue
         if skip_sizes.get(rel_s) == file.stat().st_size:
-            decisions[rel_s] = "pad" if is_text_file(rel_s) else "upload"
+            decisions[rel_s] = "pad"
     return decisions
+
+
+def build_exact_zip(build_path: Path, rels: list[str]) -> bytes:
+    """A bundle holding exactly these files, byte for byte (no inventory: it never prunes)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for rel in rels:
+            zf.write(build_path / rel, rel)
+    return buf.getvalue()
+
+
+def upload_exact_pass(build_path: Path, rels: list[str], *, target_folder: str, target_site: str, headers: dict) -> bool:
+    """Second upload for the files the first one padded: now their remote size differs, so the exact bytes land."""
+    if not rels:
+        return True
+    url = f"{CONTABO_BASE_URL}/api/deploy/{PROJECT_NAME}/bundle"
+    print(f"\nExact bytes for {len(rels)} file(s) that went out padded (the server skips equal-sized files):")
+    for rel in rels:
+        print(f"  = {rel}")
+    try:
+        response = requests.post(
+            url,
+            files={"bundle": ("exact.zip", build_exact_zip(build_path, rels), "application/zip")},
+            data={"target_folder": target_folder, "target_site": target_site},
+            headers=headers,
+            timeout=300,
+        )
+    except Exception as exc:
+        print(f"  ✗ Exact-pass upload exception: {exc}")
+        return False
+    if response.status_code != 200:
+        print(f"  ✗ exact pass {response.status_code}: {response.text[:400]}")
+        return False
+    result = response.json()
+    print(f"  ✓ {result.get('uploaded', 0)} file(s) written exactly")
+    for f in result.get("failed") or []:
+        print(f"    ✗ {f['path']}: {f['error']}")
+    return not result.get("failed")
 
 
 def fetch_remote_sizes(target_folder, target_site="test"):
@@ -406,7 +448,7 @@ def build_zip(build_path: Path, skip_sizes=None, decisions=None) -> bytes:
             if action == "pad":
                 # Same size, different content: the server would skip it. One trailing newline.
                 zf.writestr(rel_s, pad_for_server(file.read_bytes()))
-                print(f"  + {rel} (changed, same size as remote: padded +1 byte so it is not skipped)")
+                print(f"  + {rel} (changed, same size as remote: padded +1 byte now, exact bytes in a second upload)")
                 continue
             zf.write(file, rel_s)
             print(f"  + {rel}")
@@ -478,7 +520,15 @@ def deploy_bundle(build_path: Path, *, clean: bool, target_site: str) -> bool:
             print("  Failures:")
             for f in data["failed"]:
                 print(f"    ✗ {f['path']}: {f['error']}")
-        return not data.get("failed")
+        if data.get("failed"):
+            return False
+        return upload_exact_pass(
+            build_path,
+            exact_pass_files(decisions),
+            target_folder=target_folder,
+            target_site=target_site,
+            headers=headers,
+        )
     else:
         print(f"  ✗ {response.status_code}: {response.text[:400]}")
         return False

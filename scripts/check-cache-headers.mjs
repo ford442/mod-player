@@ -11,7 +11,7 @@
  *   - everything else (index.html, sw.js, version.json, manifest, icons, unversioned files) → `no-cache` + a validator
  *   - text (html, css, js, json, wgsl, wasm) is compressed when the client accepts it
  *   - COOP/COEP are each sent once (a duplicated COOP turns crossOriginIsolated off, #561)
- *   - errors are never `immutable`
+ *   - errors are never `immutable`, and a missing file is never a 200 (a host that redirects to its own error page is fine)
  *
  * Which URLs it probes is read from the host itself: index.html names the entry chunk, the stylesheet and
  * the `?v=` table (<script id="xasm-asset-versions">). Exit 1 when any check fails.
@@ -51,7 +51,11 @@ export function evaluateResponse(probe, res) {
   const failures = [];
   const cc = res.headers.get('cache-control');
   if (probe.expect === 'missing') {
-    if (res.status !== 404) failures.push(`expected 404, got ${res.status}`);
+    // A host's own ErrorDocument may be an absolute URL, which Apache answers with a 302 to that page (test.1ink.us
+    // does): not our policy to change, and harmless — what matters is that a missing file is never a 200 (a soft
+    // 404 would be cached as the asset) and never immutable.
+    const redirect = res.status >= 300 && res.status < 400;
+    if (res.status !== 404 && !redirect) failures.push(`expected 404 (or the host's redirect to its error page), got ${res.status}`);
     if (cc && IMMUTABLE_RE.test(cc)) failures.push(`an error response is marked immutable: ${cc}`);
     return failures;
   }
