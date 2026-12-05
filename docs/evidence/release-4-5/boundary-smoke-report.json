@@ -1,0 +1,506 @@
+{
+  "baseUrl": "https://test.1ink.us/xm-player",
+  "browser": {
+    "engine": "playwright",
+    "product": "Chromium",
+    "version": "158.0.8127.88",
+    "source": "CHROME_PATH",
+    "executablePath": "/usr/bin/google-chrome"
+  },
+  "at": "2026-12-05T02:02:14.928Z",
+  "total": 98,
+  "failed": 0,
+  "results": [
+    {
+      "name": "baseline: module plays and advances before any fault",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "baseline: no boundary is showing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "visualizer: recovery UI appears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "visualizer: heading reads as plain language",
+      "ok": true,
+      "detail": "\"The visualizer stopped\""
+    },
+    {
+      "name": "visualizer: Try again / Reload page / Copy diagnostics are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "visualizer: buttons are at least 44x44",
+      "ok": true,
+      "detail": "{\"Try again\":{\"w\":88,\"h\":44},\"Reload page\":{\"w\":109,\"h\":44},\"Copy diagnostics\":{\"w\":142,\"h\":44}}"
+    },
+    {
+      "name": "visualizer: no other boundary fell over",
+      "ok": true,
+      "detail": "visualizer"
+    },
+    {
+      "name": "visualizer: audio kept playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "visualizer: audio controls still work (pause, then resume)",
+      "ok": true,
+      "detail": "paused=true resumed=true"
+    },
+    {
+      "name": "visualizer: audio advances after resume",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "visualizer: Copy diagnostics reports the react-error fault",
+      "ok": true,
+      "detail": "Copied (1 fault) · \"Error: Injected render fault (visualizer)\""
+    },
+    {
+      "name": "visualizer: Try again restores the region",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "visualizer: audio still playing after recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transport: recovery UI appears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transport: heading reads as plain language",
+      "ok": true,
+      "detail": "\"Transport controls are in safe mode\""
+    },
+    {
+      "name": "transport: Try again / Reload page / Copy diagnostics are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transport: buttons are at least 44x44",
+      "ok": true,
+      "detail": "{\"Try again\":{\"w\":88,\"h\":44},\"Reload page\":{\"w\":109,\"h\":44},\"Copy diagnostics\":{\"w\":142,\"h\":44}}"
+    },
+    {
+      "name": "transport: no other boundary fell over",
+      "ok": true,
+      "detail": "transport"
+    },
+    {
+      "name": "transport: audio kept playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transport: safe-mode Play / Pause / Stop are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transport: audio controls still work (pause, then resume)",
+      "ok": true,
+      "detail": "paused=true resumed=true"
+    },
+    {
+      "name": "transport: audio advances after resume",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transport: Copy diagnostics reports the react-error fault",
+      "ok": true,
+      "detail": "Copied (2 faults) · \"Error: Injected render fault (transport)\""
+    },
+    {
+      "name": "transport: Try again restores the region",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transport: the full transport is back",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transport: audio still playing after recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:controls: recovery UI appears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:controls: heading reads as plain language",
+      "ok": true,
+      "detail": "\"The header and controls couldn't be shown\""
+    },
+    {
+      "name": "panel:controls: Try again / Reload page / Copy diagnostics are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:controls: buttons are at least 44x44",
+      "ok": true,
+      "detail": "{\"Try again\":{\"w\":88,\"h\":44},\"Reload page\":{\"w\":109,\"h\":44},\"Copy diagnostics\":{\"w\":142,\"h\":44}}"
+    },
+    {
+      "name": "panel:controls: no other boundary fell over",
+      "ok": true,
+      "detail": "panel:controls"
+    },
+    {
+      "name": "panel:controls: audio kept playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:controls: audio controls still work (pause, then resume)",
+      "ok": true,
+      "detail": "paused=true resumed=true"
+    },
+    {
+      "name": "panel:controls: audio advances after resume",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:controls: Copy diagnostics reports the react-error fault",
+      "ok": true,
+      "detail": "Copied (3 faults) · \"Error: Injected render fault (panel:controls)\""
+    },
+    {
+      "name": "panel:controls: Try again restores the region",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:controls: audio still playing after recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:side: recovery UI appears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:side: heading reads as plain language",
+      "ok": true,
+      "detail": "\"The side panels couldn't be shown\""
+    },
+    {
+      "name": "panel:side: Try again / Reload page / Copy diagnostics are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:side: buttons are at least 44x44",
+      "ok": true,
+      "detail": "{\"Try again\":{\"w\":88,\"h\":44},\"Reload page\":{\"w\":109,\"h\":44},\"Copy diagnostics\":{\"w\":142,\"h\":44}}"
+    },
+    {
+      "name": "panel:side: no other boundary fell over",
+      "ok": true,
+      "detail": "panel:side"
+    },
+    {
+      "name": "panel:side: audio kept playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:side: audio controls still work (pause, then resume)",
+      "ok": true,
+      "detail": "paused=true resumed=true"
+    },
+    {
+      "name": "panel:side: audio advances after resume",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:side: Copy diagnostics reports the react-error fault",
+      "ok": true,
+      "detail": "Copied (4 faults) · \"Error: Injected render fault (panel:side)\""
+    },
+    {
+      "name": "panel:side: Try again restores the region",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:side: audio still playing after recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:editor: recovery UI appears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:editor: heading reads as plain language",
+      "ok": true,
+      "detail": "\"The pattern editor couldn't be shown\""
+    },
+    {
+      "name": "panel:editor: Try again / Reload page / Copy diagnostics are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:editor: buttons are at least 44x44",
+      "ok": true,
+      "detail": "{\"Try again\":{\"w\":88,\"h\":44},\"Reload page\":{\"w\":109,\"h\":44},\"Copy diagnostics\":{\"w\":142,\"h\":44}}"
+    },
+    {
+      "name": "panel:editor: no other boundary fell over",
+      "ok": true,
+      "detail": "panel:editor"
+    },
+    {
+      "name": "panel:editor: audio kept playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:editor: audio controls still work (pause, then resume)",
+      "ok": true,
+      "detail": "paused=true resumed=true"
+    },
+    {
+      "name": "panel:editor: audio advances after resume",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:editor: Copy diagnostics reports the react-error fault",
+      "ok": true,
+      "detail": "Copied (5 faults) · \"Error: Injected render fault (panel:editor)\""
+    },
+    {
+      "name": "panel:editor: Try again restores the region",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:editor: audio still playing after recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:library: recovery UI appears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:library: heading reads as plain language",
+      "ok": true,
+      "detail": "\"The library and playlist couldn't be shown\""
+    },
+    {
+      "name": "panel:library: Try again / Reload page / Copy diagnostics are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:library: buttons are at least 44x44",
+      "ok": true,
+      "detail": "{\"Try again\":{\"w\":88,\"h\":44},\"Reload page\":{\"w\":109,\"h\":44},\"Copy diagnostics\":{\"w\":142,\"h\":44}}"
+    },
+    {
+      "name": "panel:library: no other boundary fell over",
+      "ok": true,
+      "detail": "panel:library"
+    },
+    {
+      "name": "panel:library: audio kept playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:library: audio controls still work (pause, then resume)",
+      "ok": true,
+      "detail": "paused=true resumed=true"
+    },
+    {
+      "name": "panel:library: audio advances after resume",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:library: Copy diagnostics reports the react-error fault",
+      "ok": true,
+      "detail": "Copied (6 faults) · \"Error: Injected render fault (panel:library)\""
+    },
+    {
+      "name": "panel:library: Try again restores the region",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel:library: audio still playing after recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lazy:export: recovery UI appears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lazy:export: heading reads as plain language",
+      "ok": true,
+      "detail": "\"Export couldn't be shown\""
+    },
+    {
+      "name": "lazy:export: Try again / Reload page / Copy diagnostics are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lazy:export: buttons are at least 44x44",
+      "ok": true,
+      "detail": "{\"Try again\":{\"w\":88,\"h\":44},\"Reload page\":{\"w\":109,\"h\":44},\"Copy diagnostics\":{\"w\":142,\"h\":44}}"
+    },
+    {
+      "name": "lazy:export: no other boundary fell over",
+      "ok": true,
+      "detail": "lazy:export"
+    },
+    {
+      "name": "lazy:export: audio kept playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lazy:export: audio controls still work (pause, then resume)",
+      "ok": true,
+      "detail": "paused=true resumed=true"
+    },
+    {
+      "name": "lazy:export: audio advances after resume",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lazy:export: Copy diagnostics reports the react-error fault",
+      "ok": true,
+      "detail": "Copied (7 faults) · \"Error: Injected render fault (lazy:export)\""
+    },
+    {
+      "name": "lazy:export: Try again restores the region",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lazy:export: audio still playing after recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "root: recovery UI replaces the app",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "root: the app is gone, only the fallback is on screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "root: Reload page / Try again / Copy diagnostics are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "root: buttons are at least 44x44",
+      "ok": true,
+      "detail": "{\"Try again\":{\"w\":88,\"h\":44},\"Reload page\":{\"w\":109,\"h\":44},\"Copy diagnostics\":{\"w\":142,\"h\":44}}"
+    },
+    {
+      "name": "root: Reload page is the first action",
+      "ok": true,
+      "detail": "Reload page"
+    },
+    {
+      "name": "root: Copy diagnostics reports the react-error fault",
+      "ok": true,
+      "detail": "Copied (8 faults)"
+    },
+    {
+      "name": "root: Try again brings the player back",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "root: and it plays again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "root: Reload page returns to a working player",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "chunk: the panel shows a recovery message instead of crashing the page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "chunk: it says the page may be out of date and to reload",
+      "ok": true,
+      "detail": "Export couldn't be loaded This page may be out of date: a newer version of the app was probably published after it opened. Reload to get the new version. Music "
+    },
+    {
+      "name": "chunk: \"Try again\" is not offered (the rejection is cached for the life of the page)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "chunk: Reload page is offered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "chunk: the rest of the player is intact",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "chunk: audio plays and advances",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "chunk: Copy diagnostics works",
+      "ok": true,
+      "detail": "Copied (1 fault)"
+    },
+    {
+      "name": "no uncaught page errors or console errors during the run",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "pageErrors": []
+}

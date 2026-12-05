@@ -49,7 +49,6 @@ from coi_headers import FAIL, OK, print_probe, probe_live_coi, worst_status  # n
 from deploy_plan import (  # noqa: E402
     check_version_for_deploy,
     is_content_hashed,
-    is_text_file,
     is_html,
     live_mismatches,
     live_version_problems,
@@ -58,6 +57,7 @@ from deploy_plan import (  # noqa: E402
     resolve_profile,
     exact_pass_files,
     pad_for_server,
+    plan_same_size_files,
 )
 
 # ============================================================
@@ -318,29 +318,6 @@ def polite_get(url: str, *, attempts: int = 4, pause: float = 0.25) -> Optional[
     return None
 
 
-def plan_same_size_files(build_path: Path, skip_sizes: dict) -> dict[str, str]:
-    """Decide each unhashed file whose size equals the remote copy's: always "pad".
-
-    The upload service leaves equal-sized files alone (proven live in #561: sw.js v8 -> v9 never
-    arrived), so size equality alone says nothing. There is no live fetch here (test.1ink.us answers
-    bursts with 429): every same-size file goes out padded by one byte, which makes the remote copy's size
-    differ, and then a second upload writes the exact bytes (upload_exact_pass). The padded copy is never
-    the final state (#564): index.html pins libopenmpt-worklet.js with an SRI digest and every runtime file's
-    `?v=` URL names its exact content, so one extra newline broke the engine on staging. verify_live_content
-    proves afterwards, byte for byte, that the exact files arrived.
-    """
-    decisions: dict[str, str] = {}
-    for file in sorted(build_path.rglob("*")):
-        if not file.is_file():
-            continue
-        rel_s = str(file.relative_to(build_path)).replace("\\", "/")
-        if is_html(rel_s) or is_content_hashed(rel_s):
-            continue
-        if skip_sizes.get(rel_s) == file.stat().st_size:
-            decisions[rel_s] = "pad"
-    return decisions
-
-
 def build_exact_zip(build_path: Path, rels: list[str]) -> bytes:
     """A bundle holding exactly these files, byte for byte (no inventory: it never prunes)."""
     buf = io.BytesIO()
@@ -481,7 +458,18 @@ def deploy_bundle(build_path: Path, *, clean: bool, target_site: str) -> bool:
     target_site_for_sizes = target_site or globals().get("DEPLOY_TARGET", "test")
     print("Checking remote file sizes...")
     skip_sizes = fetch_remote_sizes(target_folder_for_sizes, target_site_for_sizes)
-    decisions = plan_same_size_files(build_path, skip_sizes)
+    host_for_plan = live_host_for_target(target_site)
+    plan_deadline = time.monotonic() + VERIFY_BUDGET_SECONDS
+
+    def live_copy(rel: str) -> Optional[bytes]:
+        # Past the budget (a throttled host) the remaining files are simply treated as changed: padded, then exact.
+        if time.monotonic() > plan_deadline:
+            return None
+        return polite_get(f"https://{host_for_plan}/{PROJECT_NAME}/{rel}")
+
+    print("Comparing same-size files with the live copies...")
+    decisions = plan_same_size_files(build_path, skip_sizes, live_copy)
+    print(f"  {len(decisions)} file(s) changed without changing size")
     zip_bytes = build_zip(build_path, skip_sizes, decisions)
     print(f"Archive size: {len(zip_bytes) / 1024:.1f} KB\n")
 

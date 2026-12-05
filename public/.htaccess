@@ -64,7 +64,9 @@
 # already-compressed bundles' siblings. (Most hosts already gzip html/css/js; this makes WGSL + wasm
 # + the manifest explicit, which a default config does not cover.)
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript
+  # `.js` is `application/x-javascript` on some Apache builds (test.1ink.us): without it the 613 kB entry chunk went out
+  # uncompressed while the checker, whose list lacked it too, passed (#564).
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/x-javascript application/ecmascript
   AddOutputFilterByType DEFLATE application/json application/manifest+json image/svg+xml
   AddOutputFilterByType DEFLATE application/wasm text/wgsl
 </IfModule>
