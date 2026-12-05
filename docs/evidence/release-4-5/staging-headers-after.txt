@@ -4,14 +4,14 @@ accept-ranges: bytes
 access-control-allow-origin: *
 cache-control: no-cache
 content-encoding: gzip
-content-length: 2218
+content-length: 2217
 content-type: text/html
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
-etag: "14ea-661d90381732c-gzip"
-last-modified: Sat, 05 Dec 2026 01:35:54 GMT
+date: Sat, 05 Dec 2026 01:57:58 GMT
+etag: "14ec-661d93fc62f4e-gzip"
+last-modified: Sat, 05 Dec 2026 01:52:46 GMT
 server: Apache
 vary: Accept-Encoding,User-Agent
   ✓ policy holds
@@ -22,14 +22,14 @@ accept-ranges: bytes
 access-control-allow-origin: *
 cache-control: no-cache
 content-encoding: gzip
-content-length: 2218
+content-length: 2217
 content-type: text/html
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
-etag: "14ea-661d90381732c-gzip"
-last-modified: Sat, 05 Dec 2026 01:35:54 GMT
+date: Sat, 05 Dec 2026 01:57:58 GMT
+etag: "14ec-661d93fc62f4e-gzip"
+last-modified: Sat, 05 Dec 2026 01:52:46 GMT
 server: Apache
 vary: Accept-Encoding,User-Agent
   ✓ policy holds
@@ -40,14 +40,14 @@ accept-ranges: bytes
 access-control-allow-origin: *
 cache-control: no-cache
 content-encoding: gzip
-content-length: 146
+content-length: 145
 content-type: application/json
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
-etag: "a1-661d90461bb5c-gzip"
-last-modified: Sat, 05 Dec 2026 01:36:09 GMT
+date: Sat, 05 Dec 2026 01:57:58 GMT
+etag: "a1-661d940ac3368-gzip"
+last-modified: Sat, 05 Dec 2026 01:53:01 GMT
 server: Apache
 vary: Accept-Encoding,User-Agent
   ✓ policy holds
@@ -62,9 +62,9 @@ content-type: application/x-javascript; charset=utf-8
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
-etag: "1b7c-661d904559572"
-last-modified: Sat, 05 Dec 2026 01:36:08 GMT
+date: Sat, 05 Dec 2026 01:57:58 GMT
+etag: "1b7c-661d9409fcf0b"
+last-modified: Sat, 05 Dec 2026 01:53:00 GMT
 server: Apache
 vary: User-Agent,Accept-Encoding
   ✓ policy holds
@@ -80,7 +80,7 @@ content-type: application/json
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
+date: Sat, 05 Dec 2026 01:57:58 GMT
 etag: "2e9-661d86ba00e40-gzip"
 last-modified: Sat, 05 Dec 2026 00:53:26 GMT
 server: Apache
@@ -97,7 +97,7 @@ content-type: image/png
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
+date: Sat, 05 Dec 2026 01:57:58 GMT
 etag: "3742-661d86b1c80f5"
 last-modified: Sat, 05 Dec 2026 00:53:18 GMT
 server: Apache
@@ -114,7 +114,7 @@ content-type: image/png
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
+date: Sat, 05 Dec 2026 01:57:59 GMT
 etag: "17160-661d86b27bc6b"
 last-modified: Sat, 05 Dec 2026 00:53:18 GMT
 server: Apache
@@ -131,26 +131,26 @@ content-type: image/png
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
+date: Sat, 05 Dec 2026 01:57:59 GMT
 etag: "a7a8-661d86b331723"
 last-modified: Sat, 05 Dec 2026 00:53:19 GMT
 server: Apache
 vary: User-Agent,Accept-Encoding
   ✓ policy holds
 
-$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/assets/index-DhhgcydG.js
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/assets/index-BP4vCumd.js
 HTTP 200 OK
 accept-ranges: bytes
 access-control-allow-origin: *
 cache-control: public, max-age=31536000, immutable
-content-length: 612833
+content-length: 613197
 content-type: application/x-javascript; charset=utf-8
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:07 GMT
-etag: "959e1-661d7ed4077d0"
-last-modified: Sat, 05 Dec 2026 00:18:06 GMT
+date: Sat, 05 Dec 2026 01:57:59 GMT
+etag: "95b4d-661d93f6667e4"
+last-modified: Sat, 05 Dec 2026 01:52:39 GMT
 server: Apache
 vary: User-Agent,Accept-Encoding
   ✓ policy holds
@@ -166,7 +166,7 @@ content-type: text/css; charset=utf-8
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:08 GMT
+date: Sat, 05 Dec 2026 01:57:59 GMT
 etag: "cceb-661d7ecf0ae96-gzip"
 last-modified: Sat, 05 Dec 2026 00:18:01 GMT
 server: Apache
@@ -184,7 +184,7 @@ content-type: text/wgsl
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:08 GMT
+date: Sat, 05 Dec 2026 01:57:59 GMT
 etag: "14d3-661d86bafcf6e-gzip"
 last-modified: Sat, 05 Dec 2026 00:53:27 GMT
 server: Apache
@@ -201,7 +201,7 @@ content-type: image/jpeg
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:08 GMT
+date: Sat, 05 Dec 2026 01:57:59 GMT
 etag: "12dea-661d86aeab0e7"
 last-modified: Sat, 05 Dec 2026 00:53:14 GMT
 server: Apache
@@ -218,7 +218,7 @@ content-type: application/x-javascript; charset=utf-8
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:08 GMT
+date: Sat, 05 Dec 2026 01:57:59 GMT
 etag: "c7c9-661d86ede9299"
 last-modified: Sat, 05 Dec 2026 00:54:21 GMT
 server: Apache
@@ -235,7 +235,7 @@ content-type: application/wasm
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:08 GMT
+date: Sat, 05 Dec 2026 01:57:59 GMT
 etag: "14948d-661d86eee9102-gzip"
 last-modified: Sat, 05 Dec 2026 00:54:22 GMT
 server: Apache
@@ -254,20 +254,20 @@ content-type: text/wgsl
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
 cross-origin-resource-policy: cross-origin
-date: Sat, 05 Dec 2026 01:41:08 GMT
+date: Sat, 05 Dec 2026 01:58:00 GMT
 etag: "14d3-661d86bafcf6e-gzip"
 last-modified: Sat, 05 Dec 2026 00:53:27 GMT
 server: Apache
 vary: Accept-Encoding,User-Agent
   ✓ policy holds
 
-$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/assets/does-not-exist-mx9qxqjw.js
+$ curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br' https://test.1ink.us/xm-player/assets/does-not-exist-mx9rjf6i.js
 HTTP 302 Found
 content-length: 217
 content-type: text/html; charset=iso-8859-1
 cross-origin-embedder-policy: require-corp
 cross-origin-opener-policy: same-origin
-date: Sat, 05 Dec 2026 01:41:08 GMT
+date: Sat, 05 Dec 2026 01:58:00 GMT
 location: https://www.noahcohn.com/404.1ink
 server: Apache
   ✓ policy holds
