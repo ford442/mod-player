@@ -2,7 +2,7 @@
   {
     "url": "https://test.1ink.us/xm-player/?renderer=html&debug=log&audioDiag=1",
     "type": "Document",
-    "start": 12589.154385,
+    "start": 14575.757809,
     "status": 200,
     "mime": "text/html",
     "cacheControl": "no-cache",
@@ -10,38 +10,38 @@
     "fromDisk": false,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.593938
+    "end": 14576.012573
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/index-BP4vCumd.js",
     "type": "Script",
-    "start": 12600.603144,
+    "start": 14576.020095,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.631513
+    "end": 14576.048091
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/react-vendor-CvV2jyrx.js",
     "type": "Script",
-    "start": 12600.603555,
+    "start": 14576.020353,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.624051
+    "end": 14576.036088
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/index-Bop_mb_w.css",
     "type": "Stylesheet",
-    "start": 12600.603636,
+    "start": 14576.020402,
     "status": 200,
     "mime": "text/css",
     "cacheControl": "public, max-age=31536000, immutable",
@@ -49,25 +49,25 @@
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.620728
+    "end": 14576.028314
   },
   {
     "url": "https://test.1ink.us/xm-player/worklets/libopenmpt-worklet.js?v=b004830a08",
     "type": "Script",
-    "start": 12600.603715,
+    "start": 14576.020453,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.60901
+    "end": 14576.024886
   },
   {
     "url": "https://test.1ink.us/xm-player/worklets/libopenmpt-worklet.wasm?v=b004830a08",
     "type": "Fetch",
-    "start": 12600.622674,
+    "start": 14576.031012,
     "status": 200,
     "mime": "application/wasm",
     "cacheControl": "public, max-age=31536000, immutable",
@@ -75,64 +75,64 @@
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.628665
+    "end": 14576.040596
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/FxRackPanel-895dxLoT.js",
     "type": "Script",
-    "start": 12600.671005,
+    "start": 14576.074954,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.675297
+    "end": 14576.077891
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/MidiOutPanel-CNPFllSX.js",
     "type": "Script",
-    "start": 12600.673498,
+    "start": 14576.076141,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.679461
+    "end": 14576.080903
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/midiOutController-Ri4RPaM2.js",
     "type": "Script",
-    "start": 12600.673711,
+    "start": 14576.076328,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.681575
+    "end": 14576.082448
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/ExportPanel-s_StGlCI.js",
     "type": "Script",
-    "start": 12600.673954,
+    "start": 14576.076544,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.684291
+    "end": 14576.082795
   },
   {
     "url": "https://storage.noahcohn.com/api/mods",
     "type": "Fetch",
-    "start": 12600.694026,
+    "start": 14576.094131,
     "status": 200,
     "mime": "application/json",
     "cacheControl": "",
@@ -140,12 +140,12 @@
     "fromDisk": false,
     "fromSW": false,
     "transferred": 6737,
-    "end": 12600.816343
+    "end": 14576.219229
   },
   {
     "url": "https://storage.noahcohn.com/api/shaders",
     "type": "Fetch",
-    "start": 12600.700317,
+    "start": 14576.094386,
     "status": 200,
     "mime": "application/json",
     "cacheControl": "",
@@ -153,38 +153,38 @@
     "fromDisk": false,
     "fromSW": false,
     "transferred": 83363,
-    "end": 12601.192734
+    "end": 14576.583624
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/openmpt-parser.worker-aZNCyrAM.js",
     "type": "Fetch",
-    "start": 12600.704585,
+    "start": 14576.101225,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": false,
     "fromSW": false,
-    "transferred": 146,
-    "end": 12600.783205
+    "transferred": 152,
+    "end": 14576.16746
   },
   {
     "url": "https://test.1ink.us/xm-player/worklets/openmpt-worklet.js?v=18814a0862",
     "type": "Fetch",
-    "start": 12600.704999,
+    "start": 14576.101873,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": false,
     "fromSW": false,
-    "transferred": 70,
-    "end": 12600.789145
+    "transferred": 75,
+    "end": 14576.176365
   },
   {
     "url": "https://test.1ink.us/xm-player/favicon-32.png",
     "type": "Other",
-    "start": 12600.71597,
+    "start": 14576.105338,
     "status": 200,
     "mime": "image/png",
     "cacheControl": "no-cache",
@@ -192,12 +192,12 @@
     "fromDisk": false,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.791819
+    "end": 14576.17763
   },
   {
     "url": "https://test.1ink.us/xm-player/4-mat_madness.mod?v=e0b3b0d767",
     "type": "Fetch",
-    "start": 12600.795776,
+    "start": 14576.178366,
     "status": 200,
     "mime": "application/xml-dtd",
     "cacheControl": "public, max-age=31536000, immutable",
@@ -205,45 +205,45 @@
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.809662
+    "end": 14576.197371
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/SongMap-jcdHsi38.js",
     "type": "Script",
-    "start": 12600.853285,
+    "start": 14576.230709,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.856378
+    "end": 14576.23541
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/InstrumentInspector-Bv8y_8yc.js",
     "type": "Script",
-    "start": 12600.855126,
+    "start": 14576.232248,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.858465
+    "end": 14576.237741
   },
   {
     "url": "https://test.1ink.us/xm-player/assets/index-CkbuxrBa.js",
     "type": "Script",
-    "start": 12600.85534,
+    "start": 14576.232934,
     "status": 200,
     "mime": "application/x-javascript",
     "cacheControl": "public, max-age=31536000, immutable",
-    "encoding": "",
+    "encoding": "gzip",
     "fromDisk": true,
     "fromSW": true,
     "transferred": 0,
-    "end": 12600.858489
+    "end": 14576.240122
   }
 ]
