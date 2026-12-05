@@ -277,7 +277,8 @@ npm run check:cache-headers -- https://test.1ink.us/xm-player/   # headers match
 BASE_URL=https://test.1ink.us/xm-player/ npm run soak            # fps / long tasks / underruns / heap — see docs/SOAK.md
 ```
 
-and, around a deploy, the same redeploy scenario against the real host: `npm run check:redeploy-live -- <url>` opens a tab it
+`npm run check:network-evidence -- <url>` records the Network-panel view of a cold first visit and a plain reload (status, `Cache-Control`,
+encoding, transferred bytes, where each response came from) as JSON and PNG. And, around a deploy, the same redeploy scenario against the real host: `npm run check:redeploy-live -- <url>` opens a tab it
 leaves running and a browser that visits once, prints READY, waits for `version.json` to change (run `npm run deploy` then),
 and checks that the open tab shows the update banner and a plain Reload lands on the new commit, and that the returning
 browser's next plain navigation does too — no failed requests, `index.html` revalidated.

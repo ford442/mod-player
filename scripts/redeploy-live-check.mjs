@@ -61,7 +61,16 @@ const liveSha = async () => {
 };
 
 async function bootApp(page, url) {
-  await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
+  // The host resets connections after a burst of requests: retry a navigation it dropped.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
+      break;
+    } catch (err) {
+      if (attempt >= 4 || !/ERR_CONNECTION|ERR_NETWORK|ERR_TIMED_OUT/.test(String(err))) throw err;
+      await sleep(5000 * attempt);
+    }
+  }
   await waitForFunction(page, () => window.__TEST_HOOKS__?.isModuleLoaded?.() === true, { timeout: TIMEOUT });
 }
 async function isPlaying(page) {
