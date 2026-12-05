@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { FxModuleId } from '../audio/fx/types';
 import type { PlayerCommandId } from './playerCommands';
 
@@ -29,20 +29,20 @@ export interface MidiFxTarget {
 }
 
 const MidiMappingSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().check(z.minLength(1)),
   kind: z.enum(['noteOn', 'cc', 'programChange']),
-  channel: z.number().int().min(1).max(16).optional(),
-  note: z.number().int().min(0).max(127).optional(),
-  controller: z.number().int().min(0).max(127).optional(),
+  channel: z.optional(z.int().check(z.gte(1), z.lte(16))),
+  note: z.optional(z.int().check(z.gte(0), z.lte(127))),
+  controller: z.optional(z.int().check(z.gte(0), z.lte(127))),
   command: z.string(),
-  noteOnOnly: z.boolean().optional(),
-  fxTarget: z
-    .object({
+  noteOnOnly: z.optional(z.boolean()),
+  fxTarget: z.optional(
+    z.object({
       module: z.enum(['character', 'eq', 'comp', 'room', 'rack']),
-      param: z.string().optional(),
-      step: z.union([z.literal(1), z.literal(-1)]).optional(),
-    })
-    .optional(),
+      param: z.optional(z.string()),
+      step: z.optional(z.union([z.literal(1), z.literal(-1)])),
+    }),
+  ),
 });
 
 const MidiMappingListSchema = z.array(MidiMappingSchema);

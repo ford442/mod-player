@@ -1,10 +1,11 @@
-import { getWorkletUrl, getAbsoluteWorkletUrl, withBase } from '../../audio/engine/workletUrls';
+import { getWorkletUrl, getAbsoluteWorkletUrl } from '../../audio/engine/workletUrls';
+import { versionedAssetUrl } from '../../utils/assetUrl';
 import { createLogger } from '../../utils/log';
 
 const log = createLogger('AudioWorklet');
 
 /** Default auto-load module (served from public/). */
-export const DEFAULT_MODULE_URL = withBase('4-mat_madness.mod');
+export const DEFAULT_MODULE_URL = versionedAssetUrl('4-mat_madness.mod');
 
 /** AUDIO-001 FIX COMPLETE: centralized worklet URL construction (audio/engine/workletUrls.ts) */
 export const WORKLET_URL = getWorkletUrl();

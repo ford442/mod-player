@@ -50,7 +50,9 @@ export type FaultKind =
   | 'sp-fallback'
   | 'gpu-device-lost'
   | 'gpu-error'
-  | 'worker-error';
+  | 'worker-error'
+  /** A React render error caught by an ErrorBoundary (components/ErrorBoundary.tsx, #564). */
+  | 'react-error';
 
 /** The two libopenmpt pairs (public/worklets/README.md); the symbol maps are keyed by these names. */
 export type WasmPair = 'libopenmpt-worklet' | 'libopenmpt-playback';

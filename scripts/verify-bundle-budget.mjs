@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * Post-build bundle budget — guards against three.js/R3F landing on the initial page load.
+ * Post-build budget for dist/ (#564): initial JS, total size and per-file caps, icons and manifest,
+ * the content-version table, the stamped service worker, and the cache policy files — plus the
+ * original guard against three.js/R3F landing on the initial page load.
  *
+ * The three.js guard:
  * The 3D view is lazy (app/App3DViewLazy.tsx), so `three-r3f-*.js` must be reachable only through
  * that dynamic import. This script fails when index.html modulepreloads it, or when anything the
  * page loads eagerly (the entry chunk + its modulepreloads + their static imports, transitively)
@@ -11,10 +14,20 @@
  * Usage:
  *   node scripts/verify-bundle-budget.mjs
  *   BUILD_DIR=dist MAX_ENTRY_BYTES=700000 MAX_INITIAL_GZIP_BYTES=250000 node scripts/verify-bundle-budget.mjs
+ *
+ * Limits live next to their reasons: here for the JS ones, scripts/lib/dist-checks.mjs for sizes.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import {
+  checkAssetVersions,
+  checkCachePolicy,
+  checkIcons,
+  checkServiceWorker,
+  checkSizes,
+  listFiles,
+} from './lib/dist-checks.mjs';
 
 const BUILD_DIR = process.env.BUILD_DIR || 'dist';
 /** Main entry chunk max size (minified, bytes). React lives in react-vendor, three in the lazy chunk. */
@@ -23,17 +36,20 @@ const MAX_ENTRY_BYTES = Number(process.env.MAX_ENTRY_BYTES || 750 * 1024);
  * Gzipped size of everything fetched on first load (entry + react-vendor + whatever else the entry
  * statically imports). Units match Vite's reporter (1 kB = 1000 B).
  *
- * 269 kB (was 261, #561): the zod 4.4.3 -> 4.6.7 bump that closes GHSA-mrhx-c7xc-m3w5 (high, a production
- * dependency; `npm audit --omit=dev` must report 0 high) added 7.5 kB gzip to the entry chunk on its own
- * (213.6 -> 221.1 kB, measured by building with only that change; initial JS 260.5 -> 268.0 kB). Raised by
- * that amount plus 1 kB headroom. Getting it back means moving the eager zod callers (utils/storageApi,
- * store/fxStore, utils/shareState, utils/midiMappings, audio-worklet/protocol) to `zod/mini`.
+ * 250 kB (was 269, #564). The release-hardening acceptance criteria fix the initial-JS budget at
+ * 250 kB; the tree measured 269.1 kB at the start of that work (already 114 B over the old limit).
+ * Recovered by (1) moving the eager zod callers (utils/storageApi, store/fxStore, utils/shareState,
+ * utils/midiMappings, audio/fx/spec/schema, audio-worklet/protocol) to `zod/mini` — about 17 kB gzip —
+ * and (2) lazy-loading the panels that are off screen at first paint (components/LazyPanels.tsx: the
+ * pattern editor, library, cloud library, instrument list/inspector, export panel, moving-head guide),
+ * which also removed @tanstack/virtual-core from the entry. The error boundaries, update banner and
+ * stale-chunk recovery added ~3 kB; the tree is at 237.5 kB, 12.5 kB under the limit. Do not raise
+ * this to fit a feature: lazy-load the feature or something beside it.
  *
- * 261 kB: was 260 kB with the tree at 259.9. MIDI out (#538) is a lazy chunk, but it needs ~0.65 kB of
- * eager glue — the engine's read-only observers (`pollPosition`, `onSeek`, …), the restore hook and
- * the lazy panel wrapper — which the 100 B of headroom could not hold.
+ * History: 269 kB (was 261, #561) for the zod 4.4.3 -> 4.6.7 bump that closes GHSA-mrhx-c7xc-m3w5
+ * (+7.5 kB gzip on its own); 261 kB (was 260) for MIDI out's (#538) ~0.65 kB of eager glue.
  */
-const MAX_INITIAL_GZIP_BYTES = Number(process.env.MAX_INITIAL_GZIP_BYTES || 269 * 1000);
+const MAX_INITIAL_GZIP_BYTES = Number(process.env.MAX_INITIAL_GZIP_BYTES || 250 * 1000);
 const THREE_CHUNK_PREFIX = 'three-r3f';
 const REACT_VENDOR_CHUNK_PREFIX = 'react-vendor';
 const LAZY_3D_CHUNK_PREFIX = 'App3DView';
@@ -43,6 +59,20 @@ const LAZY_FX_CHUNK_PREFIX = 'fxRackController';
 const LAZY_MIDI_CHUNK_PREFIX = 'midiOutController';
 /** Opt-in WebGL2 pattern renderer (#492): only `?webgl2=1` / the failure-card button load it. */
 const LAZY_WEBGL2_CHUNK_PREFIX = 'WebGL2PatternRenderer';
+/**
+ * Panels that are off screen at first paint (#564, components/LazyPanels.tsx). A static import of any
+ * of them folds it back into the entry chunk — and @tanstack/virtual-core with the instrument and
+ * library lists — which is how the initial-JS budget was lost before.
+ */
+const LAZY_PANEL_CHUNK_PREFIXES = [
+  'PatternEditor',
+  'LibraryPanel',
+  'LibraryBrowser',
+  'InstrumentPanel',
+  'InstrumentInspector',
+  'ExportPanel',
+  'HardwareMovingHead',
+];
 /**
  * JS-engine assets under worklets/ (everything except README.md): two libopenmpt pairs —
  * libopenmpt-worklet.{js,wasm} (main thread + parser worker) and libopenmpt-playback.{js,wasm} (the
@@ -160,6 +190,12 @@ const midiChunks = jsChunks(LAZY_MIDI_CHUNK_PREFIX);
 if (midiChunks.length === 0) {
   errors.push(`no ${LAZY_MIDI_CHUNK_PREFIX}-*.js lazy chunk found (MIDI out not code-split?)`);
 }
+// Off-screen panels (#564): each is its own chunk.
+for (const prefix of LAZY_PANEL_CHUNK_PREFIXES) {
+  if (jsChunks(prefix).length === 0) {
+    errors.push(`no ${prefix}-*.js lazy chunk found (components/LazyPanels.tsx panel not code-split?)`);
+  }
+}
 // Room IRs are fetched on demand from dist/ir/, never bundled.
 {
   const irDir = join(BUILD_DIR, 'ir');
@@ -224,6 +260,11 @@ for (const [rel, { via, code }] of eagerChunks) {
   }
   if (name.startsWith(`${LAZY_MIDI_CHUNK_PREFIX}-`)) {
     errors.push(`initial load statically imports ${name}${via ? ` (via ${via})` : ''} — MIDI out is not lazy`);
+  }
+  for (const prefix of LAZY_PANEL_CHUNK_PREFIXES) {
+    if (name.startsWith(`${prefix}-`)) {
+      errors.push(`initial load statically imports ${name}${via ? ` (via ${via})` : ''} — the ${prefix} panel is not lazy (components/LazyPanels.tsx)`);
+    }
   }
   // Node factory names survive minification, and only the FX rack's modules call them.
   const text = code.toString('utf8');
@@ -291,6 +332,14 @@ let jsEngineBytes = 0;
   }
 }
 
+// Release hardening (#564): whole-dist and per-file budgets, icons, content versions, service worker, cache policy.
+const distFiles = listFiles(BUILD_DIR);
+const distBytes = checkSizes({ buildDir: BUILD_DIR, errors, entryCap: MAX_ENTRY_BYTES, files: distFiles });
+checkIcons({ buildDir: BUILD_DIR, html, errors });
+checkAssetVersions({ buildDir: BUILD_DIR, html, errors, files: distFiles });
+checkServiceWorker({ buildDir: BUILD_DIR, errors });
+checkCachePolicy({ buildDir: BUILD_DIR, errors });
+
 if (errors.length > 0) {
   console.error('verify-bundle-budget FAILED:');
   for (const e of errors) console.error(`  - ${e}`);
@@ -306,5 +355,6 @@ console.log(
     `three-r3f=${kib(threeChunks).toFixed(1)} KiB lazy (${threeChunks.length} file(s)), ` +
     `App3DView lazy chunk present, FX rack lazy chunk present, ` +
     `WebGL2 renderer=${kib(webgl2Chunks).toFixed(1)} KiB lazy, ` +
-    `js-engine worklets/=${(jsEngineBytes / 1024).toFixed(1)} KiB`,
+    `js-engine worklets/=${(jsEngineBytes / 1024).toFixed(1)} KiB, ` +
+    `dist/=${(distBytes / 1e6).toFixed(2)} MB over ${distFiles.length} file(s)`,
 );

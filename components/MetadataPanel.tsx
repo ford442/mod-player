@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { PatternMatrix } from '../types';
 import { selectInspectorList } from '../utils/inspectorListKind';
-import { InstrumentInspector } from './InstrumentInspector';
+import { InstrumentInspectorLazy } from './LazyPanels';
 
 export interface ModuleMetadata {
   title: string;
@@ -102,7 +102,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = ({
               ▾
             </span>
           </summary>
-          <InstrumentInspector
+          <InstrumentInspectorLazy
             kind={listKind}
             names={listNames}
             format={metadata.format}

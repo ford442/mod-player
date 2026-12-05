@@ -15,7 +15,7 @@
  * debounced — knob drags and MIDI CCs change state at control rate. Song
  * overrides are capped (least recently used out).
  */
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { create } from 'zustand';
 import { FX_RACK_ENABLED } from '../appConfig';
 import {
@@ -90,23 +90,24 @@ export interface FxStoreState extends PersistedFx {
   exportSnapshot(): FxRackState | null;
 }
 
-const rackState = z.unknown().transform((v) => parseFxRackState(v));
+const rackState = z.pipe(z.unknown(), z.transform((v) => parseFxRackState(v)));
 
 const PersistedSchema = z.object({
   version: z.literal(1),
-  globalPresetId: z.string().catch('flat'),
+  globalPresetId: z.catch(z.string(), 'flat'),
   globalState: rackState,
-  userPresets: z.record(z.string(), z.object({ name: z.string(), state: rackState })).catch({}),
-  songOverrides: z
-    .record(
+  userPresets: z.catch(z.record(z.string(), z.object({ name: z.string(), state: rackState })), {}),
+  songOverrides: z.catch(
+    z.record(
       z.string(),
       z.object({
         state: rackState,
-        presetId: z.string().nullable().catch(null),
-        lastUsed: z.number().catch(0),
+        presetId: z.catch(z.nullable(z.string()), null),
+        lastUsed: z.catch(z.number(), 0),
       }),
-    )
-    .catch({}),
+    ),
+    {},
+  ),
 });
 
 function defaults(): PersistedFx {

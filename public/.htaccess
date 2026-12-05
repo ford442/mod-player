@@ -1,6 +1,25 @@
 # Apache overrides for xm-player static deploy (copied to dist/ root by Vite).
 # Ensures CSS is served as UTF-8 text, not mis-detected utf-16.
 # COOP/COEP match Vite dev (require-corp) so the page is crossOriginIsolated, Safari included.
+#
+# CACHE POLICY (#564) — one rule, applied by URL, never by guesswork:
+#   * A URL that names its content is immutable: Vite's hashed files under assets/ (`name-<hash>.js`)
+#     and every runtime file the app requests with `?v=<content hash>` (libopenmpt glue + wasm, the
+#     worklets, room IRs — generated manifests — and the WGSL shaders, textures, demo video and sample
+#     modules, whose hashes the build injects into index.html: vite-plugins/assetVersions.ts).
+#     `public, max-age=31536000, immutable`.
+#   * Everything else — index.html, sw.js, version.json, manifest.json, the icons, and any file asked
+#     for without a version — is `no-cache`: the browser keeps a copy but must revalidate (a 304 when
+#     unchanged). A returning visitor therefore always gets the new index.html, whose `?v=` URLs and
+#     hashed chunk names then pull the new shaders and code; nothing ever needs a hard refresh.
+#   * Errors are never marked immutable: `Header set` (the onsuccess table) only touches 2xx responses.
+# scripts/verify-bundle-budget.mjs checks this file; scripts/check-cache-headers.mjs checks a live host.
+
+# mod_expires would stack its own max-age / Expires on top of the policy below, wherever the host's
+# global config enables it. Switch it off for this tree so Cache-Control is the single source.
+<IfModule mod_expires.c>
+  ExpiresActive Off
+</IfModule>
 
 <IfModule mod_headers.c>
   # Clear both mod_headers tables (onsuccess and always) so a parent vhost's COOP/COEP cannot leave a
@@ -17,10 +36,13 @@
     Header set Content-Type "text/css; charset=utf-8"
   </FilesMatch>
 
-  # version.json (full SHA of the live build, #561) must never be served stale.
-  <Files "version.json">
-    Header always set Cache-Control "no-cache"
-  </Files>
+  # Default: revalidate. Directives run in order, so the immutable rules below override this one.
+  Header set Cache-Control "no-cache"
+
+  # A request that carries its content hash: `?v=<hex>` (the app's own runtime files)…
+  Header set Cache-Control "public, max-age=31536000, immutable" "expr=%{QUERY_STRING} =~ m#(^|&)v=[0-9a-f]+(&|$)#"
+  # …and Vite's content-hashed bundle output: assets/<name>-<hash>.<ext> (the hash is base64url).
+  Header set Cache-Control "public, max-age=31536000, immutable" "expr=%{REQUEST_URI} =~ m#/assets/[^/]+-[A-Za-z0-9_-]+[.][A-Za-z0-9]+$#"
 </IfModule>
 
 <IfModule mod_mime.c>
@@ -30,10 +52,21 @@
   AddType application/wasm .wasm
   # FX rack room IRs (#453), fetched by audio/fx/room/irLoader.ts.
   AddType audio/ogg .opus
+  # WGSL shaders (#564): the registered type, so the compression rule below can name them.
+  AddType text/wgsl .wgsl
   AddType text/css .css
   RemoveCharset .css
   AddType text/html .html
   RemoveCharset .html
+</IfModule>
+
+# Compress what compresses: text, JSON, the wasm, the WGSL shaders. Not images, video, Opus or the
+# already-compressed bundles' siblings. (Most hosts already gzip html/css/js; this makes WGSL + wasm
+# + the manifest explicit, which a default config does not cover.)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript
+  AddOutputFilterByType DEFLATE application/json application/manifest+json image/svg+xml
+  AddOutputFilterByType DEFLATE application/wasm text/wgsl
 </IfModule>
 
 # Always serve the Vite-built index.html for directory requests (not a stale UTF-16 copy).

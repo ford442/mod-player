@@ -344,6 +344,8 @@ declare global {
     __PATTERN_DIAG__?: PatternDiagSnapshot;
     /** The page's PlayerEngine, in dev builds only (#492) — for the console and headless debugging. */
     __PLAYER_ENGINE__?: import('./audio/engine/PlayerEngine').PlayerEngine;
+    /** Error-boundary test hook (#564, utils/renderFaultInjection.ts): throw on render in boundary `id`, or `null` to clear. */
+    __injectRenderFault?: (id: string | null) => void;
     /** Headless Chrome / Playwright automation hooks (dev + CI) */
     __TEST_HOOKS__?: {
       /** FX rack (#453): drive the store like the panel / MIDI would. */

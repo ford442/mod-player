@@ -7,10 +7,12 @@ import { TransportBar } from './TransportBar';
 import { SidePanelGrid } from './SidePanelGrid';
 import { PatternEditorSection } from './PatternEditorSection';
 import { LibraryAndPlaylistSection } from './LibraryAndPlaylistSection';
-import { HardwareMovingHead } from './HardwareMovingHead';
+import { HardwareMovingHeadLazy } from './LazyPanels';
+import { PanelBoundary, TransportBoundary, VisualizerBoundary } from './ChromeBoundaries';
 import { moduleFormatsSummary } from '../utils/moduleFormats';
 import { usePlayerEngine } from '../hooks/usePlayerEngine';
 import { usePlayerUiStore } from '../store/playerUiStore';
+import { useDisplayShader } from '../hooks/usePlayerView';
 
 export interface ChromeLayoutProps {
   /** See MainLayoutProps.studioDisplayHost — forwarded to PerformanceStage. */
@@ -27,21 +29,34 @@ export function ChromeLayout({ studioDisplayHost = null }: ChromeLayoutProps = {
   const isModuleLoaded = usePlayerEngine((s) => s.isModuleLoaded);
   const { stageMode } = usePlayerUiStore(useShallow((s) => ({ stageMode: s.stageMode })));
   const [showMovingHead, setShowMovingHead] = useState(false);
+  const { shaderFile } = useDisplayShader();
 
   return (
     <div className="w-full max-w-[1280px]">
       <div className="stage-chrome" aria-hidden={stageMode}>
-        <Header status={status} isModuleLoaded={isModuleLoaded} />
-        <GlobalControlsBar />
+        <PanelBoundary name="controls" label="The header and controls">
+          <Header status={status} isModuleLoaded={isModuleLoaded} />
+          <GlobalControlsBar />
+        </PanelBoundary>
       </div>
 
-      <PerformanceStage studioDisplayHost={studioDisplayHost} />
+      <VisualizerBoundary shaderFile={shaderFile}>
+        <PerformanceStage studioDisplayHost={studioDisplayHost} />
+      </VisualizerBoundary>
 
       <div className="stage-chrome" aria-hidden={stageMode}>
-        <TransportBar />
-        <SidePanelGrid />
-        <PatternEditorSection />
-        <LibraryAndPlaylistSection />
+        <TransportBoundary>
+          <TransportBar />
+        </TransportBoundary>
+        <PanelBoundary name="side" label="The side panels">
+          <SidePanelGrid />
+        </PanelBoundary>
+        <PanelBoundary name="editor" label="The pattern editor">
+          <PatternEditorSection />
+        </PanelBoundary>
+        <PanelBoundary name="library" label="The library and playlist">
+          <LibraryAndPlaylistSection />
+        </PanelBoundary>
         <div className="mt-8 text-center text-xs opacity-50">
           <p>{moduleFormatsSummary()}</p>
           <p>WebGPU required for visualization.</p>
@@ -54,7 +69,7 @@ export function ChromeLayout({ studioDisplayHost = null }: ChromeLayoutProps = {
         </div>
       </div>
 
-      {showMovingHead && <HardwareMovingHead onClose={() => setShowMovingHead(false)} />}
+      {showMovingHead && <HardwareMovingHeadLazy onClose={() => setShowMovingHead(false)} />}
     </div>
   );
 }

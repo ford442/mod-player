@@ -70,54 +70,61 @@ paced and retried, and the comparison has a 5-minute budget after which unread f
   `scripts/symbolicate.mjs` (docs/FAULT_REPORTS.md).
 - `dist/` also carries sample modules (`4-mat_madness.mod`, `libopenmpt-test.mod`, `test.xm`, used by the
   default load / smokes), `clouds.mp4`, `worklets/README.md` and the Netlify-style `_headers` (ignored by
-  Apache). The two 9.6 MB PWA icons are the bulk of `dist/` (27 MB); shrinking them is Release 4.
+  Apache). `dist/` is 6.7 MB (budget 8 MB, #564): the PWA icons are square PNGs of 14 / 95 / 43 kB
+  (`icon-192`, `icon-512`, `icon-maskable-512`; each is capped at 200 kB by `verify:bundle-budget`) and the
+  textures are JPEG/PNG8, the demo video 0.3 MB.
 
-## Which commit is live (`version.json`)
+## Cache policy (#564)
 
-Every build writes `dist/version.json` (vite-plugins/buildVersion.ts) and a matching
-`<meta name="xasm-build">` tag in `index.html`:
+One rule, applied by URL, never by guesswork — written once in `public/.htaccess` (the policy of record on the
+Apache hosts) and mirrored where a path-only host can express it in `public/_headers`:
 
-```json
-{ "sha": "<full 40-char commit>", "builtAt": "2026-11-27T13:40:00.000Z", "profile": "test", "base": "/xm-player/", "dirty": false }
-```
+| URL | `Cache-Control` | Why it is safe |
+|---|---|---|
+| `assets/<name>-<hash>.<ext>` (Vite's output) | `public, max-age=31536000, immutable` | the name *is* the content |
+| anything requested with `?v=<hex>` — libopenmpt glue + wasm, the worklets, the room IRs, the WGSL shaders, textures, the demo video, the sample modules | `public, max-age=31536000, immutable` | the build injects a content hash into every URL (`vite-plugins/assetVersions.ts`; the table is `<script id="xasm-asset-versions">` in `index.html`, read by `utils/assetUrl.ts`) |
+| `index.html`, `sw.js`, `version.json`, `manifest.json`, the icons, and any file asked for *without* a version | `no-cache` + an `ETag` / `Last-Modified` | the browser keeps a copy but revalidates (a 304 when unchanged), so a returning visitor always gets the new `index.html`, and that names the new hashed chunks and `?v=` shaders |
+| errors | never `immutable` | `Header set` (the onsuccess table) only touches 2xx |
+
+Text compresses on the wire: html, css, js, json, the wasm and the WGSL shaders (`mod_deflate`; `text/wgsl` is
+registered in the same file). Images, video and Opus do not.
+
+Nothing needs a hard refresh after a deploy: `tests/build/cachePolicy.test.ts` pins `.htaccess`, `_headers`, the
+policy server the redeploy smoke runs against and the live-host checker to one policy, and
+`npm run smoke:redeploy` proves a returning browser and an already-open tab both end on the new commit, the new
+entry chunk and the new shaders (below).
+
+### Checking a live host
 
 ```bash
-curl -s https://test.1ink.us/xm-player/version.json     # compare with: git rev-parse HEAD
+npm run check:cache-headers -- https://test.1ink.us/xm-player/
 ```
 
-`deploy.py` **refuses** a build whose `dirty` is true (uncommitted changes — `--allow-dirty` for a throwaway
-deploy), whose `profile` does not match `--site` (`test` for test, `public` for go), or that has no
-`version.json`. `build:xm-player` / `build:go` / `deploy` run from a committed tree: note that the
-prebuild steps rewrite `public/shaders/` and `public/worklets/`, so commit those syncs first.
+prints each probed response the way `curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip, br'` would, then a
+PASS / FAIL line per URL (index, version.json, sw.js, manifest, icons, the entry chunk, the stylesheet, a shader
+with and without `?v=`, the libopenmpt glue and wasm, a texture, a 404), including COOP/COEP sent exactly once.
+It reads which URLs to probe from the host's own `index.html`. Exit 1 on any failure. Paste its output into the
+release report.
 
-After the upload `deploy.py` verifies the live site: `version.json`'s SHA and profile must equal the build,
-and every non-hashed file (everything except `assets/<name>-<hash>.<ext>`, HTML and dot-files) must be
-byte-identical to `dist/`. A live site it cannot read counts as a failure (exit 1).
+`.htaccess` is only ever exercised by a real Apache: nothing in CI starts one, so the live check above (after
+`npm run deploy`) is the verification. Its directives are all inside `<IfModule>` guards; the `expr=` conditions
+need Apache 2.4.10 or newer.
 
-## What is uploaded
+## Updating a deployed app (#564)
 
-Only Vite's content-hashed `assets/` files are skipped when the remote copy has the same size (a changed file
-has a new name). Everything else — `sw.js`, `worklets/*`, `*.wasm`, `shaders/*`, images, `.htaccess` — is
-considered every time, because size is not content (#561).
-
-The upload service **also skips equal-sized files on its side** (proven live: `sw.js` `mod-player-v8` → `v9` was
-uploaded and left at v8). So an unhashed file whose size equals the remote copy's is not trusted to arrive: a text
-file (js, json, wgsl, css, `.htaccess`, `_headers`) is sent with one trailing newline so its size differs; a binary
-(`.wasm`, images) is sent as is. The post-upload byte comparison above then proves it landed (trailing whitespace is
-ignored for text) and fails the deploy otherwise. test.1ink.us answers bursts with HTTP 429, so live fetches are
-paced and retried, and the comparison has a 5-minute budget after which unread files count as unverified.
-
-## Build output notes
-
-- Vite's 500 kB chunk warning is silenced with a documented `chunkSizeWarningLimit` of 900 kB in
-  `vite.config.ts` (not a silent bump): `three-r3f` (~0.8 MB) is third-party and lazy, `index` (~0.7 MB) is the
-  entry and is gated in gzip bytes by `verify:bundle-budget`. Raise the limit only with a written reason there.
-- No source maps are emitted (Vite default; `build.sourcemap` is not set); wasm frames in fault reports are named by
-  `scripts/symbolicate.mjs` (docs/FAULT_REPORTS.md).
-- `dist/` also carries sample modules (`4-mat_madness.mod`, `libopenmpt-test.mod`, `test.xm`, used by the
-  default load / smokes), `clouds.mp4`, `worklets/README.md` and the Netlify-style `_headers` (ignored by
-  Apache). The two 9.6 MB PWA icons are the bulk of `dist/` (27 MB); shrinking them is Release 4.
-
+- **A new build is found** in three ways: the page re-reads `version.json` when the tab becomes visible, the
+  network returns, every 10 minutes, when a new service worker takes over, and when a lazy chunk fails to load
+  (`utils/buildUpdate.ts`). A newer commit shows a banner — "A new version is available. Reloading will stop the
+  music. Reload / Later" — and never reloads by itself.
+- **A lazy chunk that no longer exists** (an open tab after a deploy) fails into that panel's recovery card, which
+  says the page is probably out of date and offers *Reload page*; "Try again" is not offered, because a rejected
+  dynamic import is cached for the page's life.
+- **The service worker** (`public/sw.js`) names its cache from the build (`mod-player-<commit>[-dirty<time>]-<profile>`,
+  stamped by `vite-plugins/assetVersions.ts`), so every build ships a byte-different worker; its `activate` deletes
+  every older `mod-player-*` cache. The page asks for an update itself after load and whenever a newer build is
+  found (`requestServiceWorkerUpdate`), instead of waiting for the browser's own once-a-day check. Navigations are
+  network-first, content-addressed files cache-first, `sw.js` and `version.json` never cached.
+- **Nothing to bump by hand:** there is no `CACHE_NAME` constant any more.
 ## Audio engine
 
 The JS AudioWorklet (`public/worklets/openmpt-worklet.js`) and its libopenmpt pair (`public/worklets/libopenmpt-worklet.{js,wasm}`) are tracked in git, so every build ships them and a deploy needs no emsdk. The optional native C++ engine (`openmpt-native.*`, `?engine=native`, `--require-native`) was retired — see `docs/ADR-native-engine.md`.
@@ -209,8 +216,8 @@ behind. A duplicated COEP is ignored by browsers; a duplicated COOP turns `cross
 (staging sent COOP twice, #561). Do not add `Cross-Origin-Resource-Policy`: our
 subresources are same-origin, and the parent vhost already sends `CORP: cross-origin`.
 
-`sw.js` replays the cached `index.html` (with whatever COEP it was stored with) offline; bump its
-`CACHE_NAME` whenever these headers change.
+`sw.js` replays the cached `index.html` (with whatever COEP it was stored with) offline. Its cache generation
+changes with every build (above), so a header change ships with the next deploy and nothing has to be bumped.
 
 ### Checking the live headers
 
@@ -262,6 +269,18 @@ curl -sI https://test.1ink.us/xm-player/assets/index-*.css | grep -i content-typ
 ```
 
 Load the app: status should progress `Fetching` → `Parsing` → `Loaded` within ~15 s, not hang indefinitely.
+
+The release checks (#564), against the host you just deployed to:
+
+```bash
+npm run check:cache-headers -- https://test.1ink.us/xm-player/   # headers match the cache policy (curl-style output)
+BASE_URL=https://test.1ink.us/xm-player/ npm run soak            # fps / long tasks / underruns / heap — see docs/SOAK.md
+```
+
+and, on the build itself (no host needed): `npm run smoke:boundaries` (a render error in each boundary),
+`npm run smoke:redeploy` (open tab + returning browser + offline reload across a simulated deploy) and
+`npm run smoke:edge` (bad files, dead library API, blocked storage, …; results in docs/EDGE_CASES.md). CI runs
+the three as the `resilience-smoke` job.
 
 ## Environment
 

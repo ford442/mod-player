@@ -2,8 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Panel } from './Panel';
 import { Playlist } from './Playlist';
 import { MediaPanel } from './MediaPanel';
-import { LibraryBrowser } from './LibraryBrowser';
-import { LibraryPanel } from './LibraryPanel';
+import { LibraryBrowserLazy, LibraryPanelLazy } from './LazyPanels';
 import { IS_PUBLIC_MODE, LIGHT_THEMES } from '../appConfig';
 import { usePlayerFeatures } from '../context/playerFeatures';
 import { usePlayerUiStore } from '../store/playerUiStore';
@@ -127,7 +126,7 @@ export function LibraryAndPlaylistSection() {
       {/* Cloud Library */}
       {showLibraryBrowser && (
         <Panel variant="raised" title="Cloud Library" className="mt-4">
-          <LibraryBrowser
+          <LibraryBrowserLazy
             songs={songsData ?? []}
             loading={songsLoading}
             refreshPending={songsRefreshing}
@@ -149,7 +148,7 @@ export function LibraryAndPlaylistSection() {
       {/* Local Collection */}
       {showLocalLibrary && (
         <Panel variant="raised" title="Library" className="mt-4">
-          <LibraryPanel
+          <LibraryPanelLazy
             roots={localLibraryRoots}
             isLoading={localLibraryLoading}
             isImporting={localLibraryImporting}

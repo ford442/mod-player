@@ -2,6 +2,7 @@
 // Lightweight Bloom post-processor for WebGPU.
 // Supports both single-layer legacy mode and multi-layer semantic-category bloom.
 
+import { assetQuery } from './assetUrl';
 import { createCheckedShaderModule, createRenderPipelineChecked } from './gpuShaderCompile';
 
 export interface BloomOptions {
@@ -164,9 +165,9 @@ export class BloomPostProcessor {
 
     // Try to load shader code if not supplied, fetching concurrently if needed
     const [t, b, c] = await Promise.all([
-      this.thresholdShaderCode ? Promise.resolve(this.thresholdShaderCode) : this.tryFetch(`${this.baseUrl}/shaders/${thresholdFile}`),
-      this.blurShaderCode ? Promise.resolve(this.blurShaderCode) : this.tryFetch(`${this.baseUrl}/shaders/bloom_blur.wgsl`),
-      this.compositeShaderCode ? Promise.resolve(this.compositeShaderCode) : this.tryFetch(`${this.baseUrl}/shaders/${compositeFile}`)
+      this.thresholdShaderCode ? Promise.resolve(this.thresholdShaderCode) : this.tryFetch(this.shaderUrl(thresholdFile)),
+      this.blurShaderCode ? Promise.resolve(this.blurShaderCode) : this.tryFetch(this.shaderUrl('bloom_blur.wgsl')),
+      this.compositeShaderCode ? Promise.resolve(this.compositeShaderCode) : this.tryFetch(this.shaderUrl(compositeFile))
     ]);
 
     this.thresholdShaderCode = t;
@@ -223,6 +224,11 @@ export class BloomPostProcessor {
 
     this.allocateTextures(this.canvas.width, this.canvas.height);
     this.createBindGroups();
+  }
+
+  /** `<base>/shaders/<file>` with the file's content version (#564), so a stale cache cannot pair old WGSL with new code. */
+  private shaderUrl(file: string): string {
+    return `${this.baseUrl}/shaders/${file}${assetQuery(`shaders/${file}`)}`;
   }
 
   private async tryFetch(path: string): Promise<string> {

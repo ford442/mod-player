@@ -175,3 +175,62 @@ describe('fetchShaders', () => {
     ]);
   });
 });
+
+describe('library API that never answers (#564)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** A fetch that hangs until its signal aborts, as a stalled connection does. */
+  const hangingFetch = () =>
+    vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      }),
+    );
+
+  it('gives up on a hung read after API_READ_TIMEOUT_MS and falls back to the built-in catalog', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', hangingFetch());
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { API_READ_TIMEOUT_MS } = await import('../../utils/storageApi');
+    let settled = false;
+    const pending = fetchRemoteSongs().then((songs) => {
+      settled = true;
+      return songs;
+    });
+    await vi.advanceTimersByTimeAsync(API_READ_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+    // Two endpoints are tried in turn; each gets its own limit.
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(API_READ_TIMEOUT_MS);
+    const songs = await pending;
+    expect(settled).toBe(true);
+    expect(Array.isArray(songs)).toBe(true);
+  });
+
+  it('reports a hung save as a timeout the user can read, not a spinner', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.stubGlobal('fetch', hangingFetch());
+    const { API_WRITE_TIMEOUT_MS, ApiTimeoutError, saveSong } = await import('../../utils/storageApi');
+    const result = saveSong({ title: 'x' }).then(
+      () => 'saved',
+      (e: unknown) => e,
+    );
+    await vi.advanceTimersByTimeAsync(API_WRITE_TIMEOUT_MS);
+    const error = await result;
+    expect(error).toBeInstanceOf(ApiTimeoutError);
+    expect((error as Error).message).toMatch(/did not answer in time/);
+  });
+
+  it('does not time out a response that arrives, and clears its timer', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([])));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await fetchShaders();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

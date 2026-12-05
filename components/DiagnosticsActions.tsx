@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import { buildDiagnosticsBundle, clearFaultReports, serializeDiagnosticsBundle } from '../utils/faultReport';
-import { downloadBlob } from '../utils/downloadBlob';
+import { clearFaultReports } from '../utils/faultReport';
+import { copyDiagnostics } from '../utils/copyDiagnostics';
 
 type Status = { tone: 'ok' | 'error'; text: string } | null;
 
@@ -15,22 +15,8 @@ export function DiagnosticsActions() {
 
   const copy = useCallback(async () => {
     setBusy(true);
-    try {
-      const bundle = await buildDiagnosticsBundle();
-      const json = serializeDiagnosticsBundle(bundle);
-      const count = `${bundle.faults.length} fault${bundle.faults.length === 1 ? '' : 's'}`;
-      try {
-        await navigator.clipboard.writeText(json);
-        setStatus({ tone: 'ok', text: `Copied (${count})` });
-      } catch {
-        downloadBlob(new Blob([json], { type: 'application/json' }), `xasm1-diagnostics-${bundle.createdAt.replace(/[:.]/g, '-')}.json`);
-        setStatus({ tone: 'ok', text: `Clipboard unavailable — downloaded (${count})` });
-      }
-    } catch (e) {
-      setStatus({ tone: 'error', text: `Failed: ${e instanceof Error ? e.message : String(e)}` });
-    } finally {
-      setBusy(false);
-    }
+    setStatus(await copyDiagnostics());
+    setBusy(false);
   }, []);
 
   const clear = useCallback(async () => {

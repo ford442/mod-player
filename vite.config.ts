@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { libopenmptHtmlPlugin } from './vite-plugins/libopenmptHtml'
 import { buildVersionPlugin } from './vite-plugins/buildVersion'
+import { assetVersionsPlugin } from './vite-plugins/assetVersions'
 import {
   CROSS_ORIGIN_ISOLATION_HEADERS,
   vendorManualChunk,
@@ -30,7 +31,7 @@ export default defineConfig(({ mode }) => {
   
   return {
     base,
-    plugins: [react(), libopenmptHtmlPlugin(base), buildVersionPlugin(base)],
+    plugins: [react(), libopenmptHtmlPlugin(base), buildVersionPlugin(base), assetVersionsPlugin(base)],
     server: {
       // The CodeQL scanner leaves behind a self-referential symlink
       // (_codeql_detected_source_root → .) which causes Vite's chokidar FSWatcher

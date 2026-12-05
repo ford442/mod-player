@@ -13,6 +13,7 @@ import { useToast } from './hooks/useToast';
 import { usePlayerShare } from './hooks/usePlayerShare';
 import { useOpenGraph } from './hooks/useOpenGraph';
 import { ToastStack } from './components/ToastStack';
+import { UpdateBanner } from './components/UpdateBanner';
 import { useOfflineExport } from './hooks/useOfflineExport';
 import type { ExportSampleRate } from './utils/wavEncoder';
 import { useFxRackBootstrap } from './hooks/useFxRackBootstrap';
@@ -260,6 +261,7 @@ function App() {
         />
       )}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <UpdateBanner />
     </>
   );
 }

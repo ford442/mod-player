@@ -16,7 +16,7 @@ import {
   usesStrictPlayheadSustainMode,
   usesWebGLOverlayHorizontal,
 } from '../../../utils/shaderVersion';
-import { detectRuntimeBase } from '../../../src/lib/paths';
+import { versionedAssetUrl } from '../../../utils/assetUrl';
 import { CHASSIS_VERTEX, CHASSIS_FRAGMENT } from './shaders/chassis';
 import { buildVertexShader, buildPatternFragmentShader } from './shaders/pattern';
 import { WebGL2Bloom } from './WebGL2Bloom';
@@ -292,7 +292,7 @@ export class WebGL2PatternRenderer {
     if (this.capImage) return;
     const img = new Image();
     img.onload = () => this.uploadCapTexture();
-    img.src = `${detectRuntimeBase()}unlit-button.png`;
+    img.src = versionedAssetUrl('unlit-button.png');
     this.capImage = img;
   }
 

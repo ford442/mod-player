@@ -22,7 +22,7 @@ import {
   usesCircularRowPaging,
 } from '../utils/geometryConstants';
 import { resolveOverlayLayout, horizontalPadRowRemapEnabled } from '../utils/overlayLayout';
-import { detectRuntimeBase } from '../src/lib/paths';
+import { versionedAssetUrl } from '../utils/assetUrl';
 import { createLogger } from '../utils/log';
 import { watchWebGLContextLoss } from '../utils/webglContext';
 
@@ -263,9 +263,9 @@ export function useWebGLOverlay(
       }
     };
     capImg.onerror = () => { console.warn('⚠️ Failed to load cap texture'); };
-    const runtimeBase = detectRuntimeBase();
-    capImg.src = `${runtimeBase}unlit-button.png`;
-    glLog.log('Cap texture URL:', `${runtimeBase}unlit-button.png`);
+    const capUrl = versionedAssetUrl('unlit-button.png');
+    capImg.src = capUrl;
+    glLog.log('Cap texture URL:', capUrl);
 
     try {
       const uniformLocs: Record<string, WebGLUniformLocation | null> = {

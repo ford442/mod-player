@@ -1,4 +1,4 @@
-import { withBase } from '../../lib/paths';
+import { versionedAssetUrl } from '../../../utils/assetUrl';
 import { resolveShaderMeta, usesVideoPatternTexture } from '../../../utils/shaderVersion';
 import { preferredSampledImageFormat } from '../../../utils/webgpuDevice';
 import type { GpuResourcePool } from '../../../utils/gpuResourcePool';
@@ -12,10 +12,10 @@ export async function loadBezelTexture(
   pool: GpuResourcePool | null,
   shaderFile: string,
 ): Promise<BindGroupTextureResources> {
-  const textureName =
-    resolveShaderMeta(shaderFile).bezelTexture === 'square'
-      ? './bezel-square.png'
-      : './bezel.png';
+  // bezel*.jpg are JPEG files (they were named .png until #564: a host that sniffs nothing sent them as image/png).
+  const textureName = versionedAssetUrl(
+    resolveShaderMeta(shaderFile).bezelTexture === 'square' ? 'bezel-square.jpg' : 'bezel.jpg',
+  );
   let bitmap: ImageBitmap;
   try {
     const img = new Image();
@@ -59,8 +59,8 @@ export async function ensureButtonTexture(
 ): Promise<BindGroupTextureResources> {
   const textureUrl =
     resolveShaderMeta(shaderFile).patternTexture === 'button-v30'
-      ? withBase('unlit-button-2.png')
-      : withBase('unlit-button.png');
+      ? versionedAssetUrl('unlit-button-2.png')
+      : versionedAssetUrl('unlit-button.png');
   if (import.meta.env.DEV) {
     log.log('Loading button texture:', textureUrl);
   }

@@ -1,7 +1,7 @@
-import { withBase } from '../../lib/paths';
+import { versionedAssetUrl } from '../../../utils/assetUrl';
 
 export async function fetchShaderSource(shaderName: string): Promise<string> {
-  const response = await fetch(withBase(`shaders/${shaderName}`));
+  const response = await fetch(versionedAssetUrl(`shaders/${shaderName}`));
   if (!response.ok) {
     throw new Error(`Failed to load shader "${shaderName}" (${response.status} ${response.statusText})`);
   }

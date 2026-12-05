@@ -1,4 +1,4 @@
-import { withBase } from '../src/lib/paths';
+import { versionedAssetUrl } from './assetUrl';
 import { ALL_SHADER_OPTIONS } from '../appConfig';
 import type { RemoteSong, ShaderMeta } from './storageApi';
 
@@ -11,7 +11,7 @@ const LOCAL_MODULE_FILES: ReadonlyArray<{ fileName: string; title: string }> = [
 /** Bundled tracker files served from public/ — used when the cloud library is unavailable. */
 export function getLocalCatalogSongs(): RemoteSong[] {
   return LOCAL_MODULE_FILES.map(({ fileName, title }) => {
-    const downloadUrl = withBase(fileName);
+    const downloadUrl = versionedAssetUrl(fileName);
     return {
       id: `local:${fileName}`,
       fileName,
