@@ -1182,6 +1182,12 @@ export class WebGPURenderer {
       timestamps: this.timestamps,
       onRefreshBindGroup: () => {
         this.instrumentPaletteTexture = frameState.instrumentPaletteTexture;
+        // updateVideoTexture just destroyed the 1x1 placeholder and made real texture resources. Rebind from
+        // those: `this.textureResources` is only copied back after the frame, so refreshing without this built
+        // the group on the destroyed placeholder and every later submit failed ("Destroyed texture") — v0.23 /
+        // v0.24 drew black (found by the release visual audit, #559).
+        this.videoTexture = frameState.videoState.videoTexture;
+        this.textureResources = frameState.videoState.textureResources;
         this.refreshBindGroup();
         frameState.bindGroup = this.bindGroup;
       },
