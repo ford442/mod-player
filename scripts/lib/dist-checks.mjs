@@ -235,6 +235,7 @@ export function checkCachePolicy({ buildDir, errors }) {
     need(/AddOutputFilterByType\s+DEFLATE[^\n]*text\/wgsl/, 'WGSL is not compressed');
     need(/AddOutputFilterByType\s+DEFLATE[^\n]*application\/wasm/, 'wasm is not compressed');
     need(/AddOutputFilterByType\s+DEFLATE[^\n]*application\/json/, 'JSON is not compressed');
+    need(/AddOutputFilterByType\s+DEFLATE[^\n]*application\/x-javascript/, 'JavaScript typed `application/x-javascript` (the host\'s default for .js) is not compressed');
     // `Header always set Cache-Control` lands in a second table next to the onsuccess one → two headers on 2xx.
     if (/Header\s+always\s+(set|append|merge|add)\s+Cache-Control/i.test(text)) {
       errors.push('.htaccess cache policy: `Header always … Cache-Control` duplicates the header on 2xx responses and would mark errors cacheable — use `Header set`');

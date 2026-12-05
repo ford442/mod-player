@@ -23,7 +23,7 @@ const queryRe = new RegExp(IMMUTABLE_QUERY_PATTERN);
 const pathRe = new RegExp(IMMUTABLE_PATH_PATTERN);
 
 /** The types the `mod_deflate` rule in public/.htaccess compresses (text, JSON, the wasm, WGSL). */
-const COMPRESSED_TYPE = /^(text\/|application\/(json|javascript|wasm|manifest\+json)|image\/svg)/;
+const COMPRESSED_TYPE = /^(text\/|application\/(json|(x-)?javascript|ecmascript|wasm|manifest\+json)|image\/svg)/;
 
 export const IMMUTABLE = 'public, max-age=31536000, immutable';
 export const REVALIDATE = 'no-cache';

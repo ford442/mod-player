@@ -44,7 +44,7 @@ describe('public/.htaccess cache policy', () => {
 
   it('compresses text, JSON, the wasm and the WGSL shaders', () => {
     const deflate = directives.filter((l) => l.startsWith('AddOutputFilterByType DEFLATE')).join(' ');
-    for (const type of ['text/html', 'text/css', 'text/javascript', 'application/json', 'application/wasm', 'text/wgsl']) expect(deflate).toContain(type);
+    for (const type of ['text/html', 'text/css', 'text/javascript', 'application/x-javascript', 'application/json', 'application/wasm', 'text/wgsl']) expect(deflate).toContain(type);
     expect(htaccess).toMatch(/AddType text\/wgsl \.wgsl/);
   });
 
@@ -197,6 +197,11 @@ describe('scripts/check-cache-headers.mjs', () => {
     expect(evaluateResponse(probe, res(200, { 'cache-control': 'no-cache', etag: '"a"', expires: 'Fri, 01 Jan 2100 00:00:00 GMT' })).join()).toMatch(/Expires is in the future/);
     expect(evaluateResponse({ ...probe, expect: 'immutable' }, res(200, { 'cache-control': 'public, max-age=60, immutable' })).join()).toMatch(/should be/);
     expect(evaluateResponse({ ...probe, expect: 'missing' }, res(404, { 'cache-control': 'no-cache' }))).toEqual([]);
+    // JavaScript typed `application/x-javascript` (this host's default for .js) is text: sent uncompressed it fails — it once passed unchecked
+    const compressedProbe = { ...probe, compressed: true };
+    const js = { 'content-type': 'application/x-javascript; charset=utf-8', 'cache-control': 'no-cache', etag: '"a"' };
+    expect(evaluateResponse(compressedProbe, res(200, js)).join()).toMatch(/not compressed/);
+    expect(evaluateResponse(compressedProbe, res(200, { ...js, 'content-encoding': 'gzip' }))).toEqual([]);
     // a host whose ErrorDocument is an absolute URL answers a missing file with a redirect: fine; a 200 or an immutable error is not
     expect(evaluateResponse({ ...probe, expect: 'missing' }, res(302, { location: 'https://example.org/404' }))).toEqual([]);
     expect(evaluateResponse({ ...probe, expect: 'missing' }, res(200, { 'cache-control': 'no-cache' })).join()).toMatch(/expected 404/);
