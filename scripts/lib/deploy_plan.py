@@ -75,6 +75,36 @@ def pad_for_server(data: bytes) -> bytes:
     return data + b"\n"
 
 
+def plan_same_size_files(build_path: Path, skip_sizes: dict, live_bytes: Optional[Callable[[str], Optional[bytes]]] = None) -> dict[str, str]:
+    """Decide each unhashed file whose size equals the remote copy's: "pad", or nothing when the live copy is the same.
+
+    The upload service leaves equal-sized files alone (proven live in #561: sw.js v8 -> v9 never
+    arrived), so size equality alone says nothing. When `live_bytes(rel)` is given, the live copy is compared byte
+    for byte first: an identical file needs nothing (the server's skip is then exactly right), which keeps the
+    padded step to the few files that really changed at the same size (version.json, sw.js, ...) instead of every
+    file on the site. A copy that cannot be read counts as different. Whatever remains goes out padded by one
+    byte, which makes the remote copy's size differ, and then a second upload writes the exact bytes
+    (upload_exact_pass). A padded copy is never the final state (#564): index.html pins libopenmpt-worklet.js
+    with an SRI digest and every runtime file's `?v=` URL names its exact content, so one extra newline broke the
+    engine on staging, and a visitor who fetches a padded copy under an immutable URL would keep it. The window
+    in which one exists is therefore kept as small as the changed set. verify_live_content proves afterwards,
+    byte for byte, that the exact files arrived.
+    """
+    decisions: dict[str, str] = {}
+    for file in sorted(build_path.rglob("*")):
+        if not file.is_file():
+            continue
+        rel_s = str(file.relative_to(build_path)).replace("\\", "/")
+        if is_html(rel_s) or is_content_hashed(rel_s):
+            continue
+        if skip_sizes.get(rel_s) != file.stat().st_size:
+            continue
+        if live_bytes is not None and live_bytes(rel_s) == file.read_bytes():
+            continue
+        decisions[rel_s] = "pad"
+    return decisions
+
+
 def exact_pass_files(decisions: dict) -> list:
     """The files that went out padded and need a second, exact upload."""
     return sorted(rel for rel, action in decisions.items() if action == "pad")
