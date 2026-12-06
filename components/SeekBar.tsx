@@ -61,7 +61,7 @@ export const SeekBar: React.FC<SeekBarProps> = ({
   return (
     <div className="flex items-center gap-3 text-xs font-mono select-none">
       {/* Current time */}
-      <span className="text-gray-400 w-12 text-right shrink-0">{formatTime(currentSeconds)}</span>
+      <span className="text-[var(--text-secondary)] w-12 text-right shrink-0">{formatTime(currentSeconds)}</span>
 
       {/* Bar */}
       <div
@@ -97,7 +97,7 @@ export const SeekBar: React.FC<SeekBarProps> = ({
       </div>
 
       {/* Duration */}
-      <span className="text-gray-400 w-12 shrink-0">{formatTime(durationSeconds)}</span>
+      <span className="text-[var(--text-secondary)] w-12 shrink-0">{formatTime(durationSeconds)}</span>
 
       {/* Status indicator */}
       <span className={`text-[10px] ${isPlaying ? 'text-green-400' : 'text-gray-500'}`}>

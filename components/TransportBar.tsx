@@ -171,7 +171,7 @@ export function TransportBar() {
             className={cn(
               'px-3 py-1 text-xs font-mono rounded-lg border transition-colors',
               state
-                ? 'bg-cyan-900/30 text-cyan-300 border-cyan-800'
+                ? 'bg-[var(--panel-inset)] text-[var(--text-accent)] border-[var(--text-accent)]' // theme tokens: cyan-300 on the light surfaces was 1.3:1
                 : isDarkMode
                   ? 'bg-gray-800 text-gray-500 border-gray-700 hover:text-gray-300'
                   : 'bg-gray-200 text-gray-500 border-gray-300 hover:text-gray-700',
