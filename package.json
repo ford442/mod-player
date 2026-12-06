@@ -71,6 +71,7 @@
     "soak": "node scripts/soak.mjs",
     "check:cache-headers": "node scripts/check-cache-headers.mjs",
     "check:redeploy-live": "node scripts/redeploy-live-check.mjs",
+    "check:network-evidence": "node scripts/network-evidence.mjs",
     "smoke:webgl2-context": "node scripts/webgl2-context-loss-smoke.mjs",
     "gen:irs": "node scripts/generate-irs.mjs",
     "verify:irs": "node scripts/generate-irs.mjs --check",
