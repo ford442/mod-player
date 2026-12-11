@@ -1,126 +1,133 @@
+import { renderExportJobPcm, runExportJob, type ExportJobPcm } from '../audio/export/runExportJob';
+import type { ExportJob, ExportJobResult, ExportModuleInfo } from '../audio/export/types';
+import { probeExportModule } from '../utils/exportModuleProbe';
+import type { LibOpenMPT } from '../types';
 import { loadLibOpenMPTInWorker } from '../utils/libopenmptWorkerLoad';
-import { renderModuleOffline } from '../utils/offlineRender';
-import { encodeStereoWav, type ExportSampleRate } from '../utils/wavEncoder';
+import type { WavInfoTags } from '../utils/wavEncoder';
 
-export interface ExportWorkerRequest {
-  type: 'render-wav';
-  fileData: Uint8Array;
-  fileName: string;
-  muteMask?: boolean[];
-  startSeconds?: number;
-  endSeconds?: number;
-  /** Render rate; default EXPORT_SAMPLE_RATE (= the live 48 kHz, #490). */
-  sampleRate?: ExportSampleRate;
-  /**
-   * 'pcm' (FX rack export, #453): skip encoding and transfer the dry float
-   * render back — the main thread runs it through an OfflineAudioContext
-   * (workers have none) and encodes there. Default 'wav'.
-   */
-  output?: 'wav' | 'pcm';
-}
-
-export interface ExportWorkerProgress {
-  type: 'progress';
-  stage: 'wasm' | 'render' | 'encode';
-  percent: number;
-}
-
-export interface ExportWorkerComplete {
-  type: 'complete';
-  wav: ArrayBuffer;
-  fileName: string;
-  metadataDurationSeconds: number;
-  renderedDurationSeconds: number;
-  frameCount: number;
-  sampleRate: number;
-}
-
-export interface ExportWorkerPcm {
-  type: 'complete-pcm';
-  left: Float32Array;
-  right: Float32Array;
-  fileName: string;
-  metadataDurationSeconds: number;
-  renderedDurationSeconds: number;
-  frameCount: number;
-  sampleRate: number;
-}
-
+/** The one error shape every request can answer with. */
 export interface ExportWorkerError {
   type: 'error';
   message: string;
 }
 
-export type ExportWorkerResult = ExportWorkerProgress | ExportWorkerComplete | ExportWorkerPcm | ExportWorkerError;
+// ── Export Studio (#551): probe + one job per message ────────────────────────────────────────
 
-type IncomingMessage = ExportWorkerRequest;
+/** Read channel count / names / metadata for the planner. */
+export interface ExportWorkerProbeRequest {
+  type: 'probe';
+  fileData: Uint8Array;
+}
+
+export interface ExportWorkerProbeResult {
+  type: 'probe-result';
+  info: ExportModuleInfo;
+}
+
+/** Render one planned job; every output encodes from the one render, in this worker. */
+export interface ExportWorkerJobRequest {
+  type: 'render-job';
+  job: ExportJob;
+  fileData: Uint8Array;
+  tags?: WavInfoTags;
+}
+
+export interface ExportWorkerJobProgress {
+  type: 'job-progress';
+  jobId: string;
+  /** 0…1 of the render. */
+  fraction: number;
+}
+
+export interface ExportWorkerJobComplete {
+  type: 'job-complete';
+  result: ExportJobResult;
+}
+
+/** An FX job's dry float render (the main thread runs the rack and encodes). */
+export interface ExportWorkerJobPcm {
+  type: 'job-pcm';
+  pcm: ExportJobPcm;
+}
+
+export interface ExportWorkerJobError {
+  type: 'job-error';
+  jobId: string;
+  message: string;
+}
+
+export type ExportStudioWorkerResult =
+  | ExportWorkerProbeResult
+  | ExportWorkerJobProgress
+  | ExportWorkerJobComplete
+  | ExportWorkerJobPcm
+  | ExportWorkerJobError
+  | ExportWorkerError;
+
+type IncomingMessage = ExportWorkerProbeRequest | ExportWorkerJobRequest;
+
+/** One libopenmpt per worker, shared by every job the pool hands it. */
+let libPromise: Promise<LibOpenMPT> | null = null;
+function getLib(): Promise<LibOpenMPT> {
+  libPromise ??= loadLibOpenMPTInWorker().catch((err: unknown) => {
+    libPromise = null;
+    throw err;
+  });
+  return libPromise;
+}
+
+async function handleProbe(message: ExportWorkerProbeRequest): Promise<void> {
+  const lib = await getLib();
+  const response: ExportWorkerProbeResult = { type: 'probe-result', info: probeExportModule(lib, message.fileData) };
+  self.postMessage(response);
+}
+
+async function handleJob(message: ExportWorkerJobRequest): Promise<void> {
+  const { job } = message;
+  try {
+    const lib = await getLib();
+    const onProgress = (fraction: number) => {
+      self.postMessage({ type: 'job-progress', jobId: job.id, fraction } satisfies ExportWorkerJobProgress);
+    };
+    if (job.fx) {
+      const pcm = renderExportJobPcm(lib, job, { fileData: message.fileData, onProgress });
+      self.postMessage({ type: 'job-pcm', pcm } satisfies ExportWorkerJobPcm, {
+        transfer: [pcm.left.buffer, pcm.right.buffer],
+      });
+      return;
+    }
+    const result = runExportJob(lib, job, {
+      fileData: message.fileData,
+      onProgress,
+      ...(message.tags ? { tags: message.tags } : {}),
+    });
+    // Blobs clone by reference: the encoded bytes are not copied back.
+    self.postMessage({ type: 'job-complete', result } satisfies ExportWorkerJobComplete);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Export job failed';
+    self.postMessage({ type: 'job-error', jobId: job.id, message: msg } satisfies ExportWorkerJobError);
+  }
+}
 
 function postError(message: string): void {
   const response: ExportWorkerError = { type: 'error', message };
   self.postMessage(response);
 }
 
-function baseName(fileName: string): string {
-  const slash = Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\'));
-  return slash >= 0 ? fileName.slice(slash + 1) : fileName;
-}
-
 async function handleMessage(message: IncomingMessage): Promise<void> {
-  if (message.type !== 'render-wav') {
-    postError(`Unknown export worker message: ${(message as { type?: string }).type ?? '?'}`);
+  if (message.type === 'probe') {
+    try {
+      await handleProbe(message);
+    } catch (err) {
+      postError(err instanceof Error ? err.message : 'Module probe failed');
+    }
     return;
   }
-
-  try {
-    self.postMessage({ type: 'progress', stage: 'wasm', percent: 0 } satisfies ExportWorkerProgress);
-    const lib = await loadLibOpenMPTInWorker();
-
-    self.postMessage({ type: 'progress', stage: 'render', percent: 10 } satisfies ExportWorkerProgress);
-    const rendered = renderModuleOffline(lib, {
-      fileData: message.fileData,
-      loop: false,
-      ...(message.sampleRate !== undefined ? { sampleRate: message.sampleRate } : {}),
-      ...(message.muteMask ? { muteMask: message.muteMask } : {}),
-      ...(message.startSeconds !== undefined ? { startSeconds: message.startSeconds } : {}),
-      ...(message.endSeconds !== undefined ? { endSeconds: message.endSeconds } : {}),
-    });
-
-    const stem = baseName(message.fileName).replace(/\.[^.]+$/, '') || 'export';
-    if (message.output === 'pcm') {
-      const pcm: ExportWorkerPcm = {
-        type: 'complete-pcm',
-        left: rendered.left,
-        right: rendered.right,
-        fileName: `${stem}.wav`,
-        metadataDurationSeconds: rendered.metadataDurationSeconds,
-        renderedDurationSeconds: rendered.renderedDurationSeconds,
-        frameCount: rendered.frameCount,
-        sampleRate: rendered.sampleRate,
-      };
-      self.postMessage(pcm, { transfer: [rendered.left.buffer, rendered.right.buffer] });
-      return;
-    }
-
-    self.postMessage({ type: 'progress', stage: 'encode', percent: 90 } satisfies ExportWorkerProgress);
-    const wavBlob = encodeStereoWav(rendered.left, rendered.right, {
-      sampleRate: rendered.sampleRate,
-    });
-    const wavBuffer = await wavBlob.arrayBuffer();
-
-    const response: ExportWorkerComplete = {
-      type: 'complete',
-      wav: wavBuffer,
-      fileName: `${stem}.wav`,
-      metadataDurationSeconds: rendered.metadataDurationSeconds,
-      renderedDurationSeconds: rendered.renderedDurationSeconds,
-      frameCount: rendered.frameCount,
-      sampleRate: rendered.sampleRate,
-    };
-    self.postMessage(response, { transfer: [wavBuffer] });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Unknown export worker error';
-    postError(msg);
+  if (message.type === 'render-job') {
+    await handleJob(message);
+    return;
   }
+  postError(`Unknown export worker message: ${(message as { type?: string }).type ?? '?'}`);
 }
 
 self.onmessage = (e: MessageEvent<IncomingMessage>) => {
