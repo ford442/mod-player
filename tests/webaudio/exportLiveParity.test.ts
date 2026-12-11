@@ -20,7 +20,7 @@ import type { FxRackState } from '../../audio/fx/types';
 import type { LibOpenMPT } from '../../types';
 import { renderModuleOffline } from '../../utils/offlineRender';
 import { CD_SAMPLE_RATE, PLAYER_SAMPLE_RATE } from '../../utils/sampleRates';
-import { EXPORT_SAMPLE_RATE, EXPORT_SAMPLE_RATE_OPTIONS } from '../../utils/wavEncoder';
+import { EXPORT_SAMPLE_RATE, EXPORT_SAMPLE_RATE_OPTIONS, HIGH_RES_SAMPLE_RATE } from '../../utils/wavEncoder';
 import { CHARACTER_WORKLET, renderRack, synthIrLoader } from '../helpers/fxRender';
 import { loadLibOpenMPTNode } from '../helpers/libopenmptNode';
 import { WEB_AUDIO_TIMEOUT_MS, installWebAudioGlobals, maxAbsDiff } from '../helpers/webAudioNode';
@@ -65,10 +65,10 @@ describe('export == live (#490)', () => {
 
   afterAll(() => restore());
 
-  it('exports at the rate playback renders at by default; 44.1 kHz is an explicit option', () => {
+  it('exports at the rate playback renders at by default; 44.1 / 96 kHz are explicit options', () => {
     expect(EXPORT_SAMPLE_RATE).toBe(PLAYER_SAMPLE_RATE);
     expect(WORKLET_RATE).toBe(PLAYER_SAMPLE_RATE);
-    expect(EXPORT_SAMPLE_RATE_OPTIONS.map((o) => o.rate)).toEqual([PLAYER_SAMPLE_RATE, CD_SAMPLE_RATE]);
+    expect(EXPORT_SAMPLE_RATE_OPTIONS.map((o) => o.rate)).toEqual([PLAYER_SAMPLE_RATE, CD_SAMPLE_RATE, HIGH_RES_SAMPLE_RATE]);
   });
 
   it('dry: the default export nulls against the live worklet output', () => {

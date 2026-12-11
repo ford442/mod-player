@@ -57,6 +57,9 @@ const LAZY_3D_CHUNK_PREFIX = 'App3DView';
 const LAZY_FX_CHUNK_PREFIX = 'fxRackController';
 /** MIDI out (#538): the controller (clock, notes, ports) loads with the panel or a saved output. */
 const LAZY_MIDI_CHUNK_PREFIX = 'midiOutController';
+/** Export Studio (#551): the planner / pool / sinks load on the first export, fflate on the first zip. */
+const LAZY_EXPORT_CHUNK_PREFIX = 'exportStudioRunner';
+const LAZY_ZIP_CHUNK_PREFIX = 'fflate';
 /** Opt-in WebGL2 pattern renderer (#492): only `?webgl2=1` / the failure-card button load it. */
 const LAZY_WEBGL2_CHUNK_PREFIX = 'WebGL2PatternRenderer';
 /**
@@ -190,6 +193,15 @@ const midiChunks = jsChunks(LAZY_MIDI_CHUNK_PREFIX);
 if (midiChunks.length === 0) {
   errors.push(`no ${LAZY_MIDI_CHUNK_PREFIX}-*.js lazy chunk found (MIDI out not code-split?)`);
 }
+// Export Studio (#551): the runner and the zip writer are their own lazy chunks.
+for (const [prefix, what] of [
+  [LAZY_EXPORT_CHUNK_PREFIX, 'Export Studio runner'],
+  [LAZY_ZIP_CHUNK_PREFIX, 'zip writer (fflate)'],
+]) {
+  if (jsChunks(prefix).length === 0) {
+    errors.push(`no ${prefix}-*.js lazy chunk found (${what} not code-split?)`);
+  }
+}
 // Off-screen panels (#564): each is its own chunk.
 for (const prefix of LAZY_PANEL_CHUNK_PREFIXES) {
   if (jsChunks(prefix).length === 0) {
@@ -260,6 +272,9 @@ for (const [rel, { via, code }] of eagerChunks) {
   }
   if (name.startsWith(`${LAZY_MIDI_CHUNK_PREFIX}-`)) {
     errors.push(`initial load statically imports ${name}${via ? ` (via ${via})` : ''} — MIDI out is not lazy`);
+  }
+  if (name.startsWith(`${LAZY_EXPORT_CHUNK_PREFIX}-`) || name.startsWith(`${LAZY_ZIP_CHUNK_PREFIX}-`)) {
+    errors.push(`initial load statically imports ${name}${via ? ` (via ${via})` : ''} — the Export Studio is not lazy`);
   }
   for (const prefix of LAZY_PANEL_CHUNK_PREFIXES) {
     if (name.startsWith(`${prefix}-`)) {

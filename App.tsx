@@ -14,8 +14,8 @@ import { usePlayerShare } from './hooks/usePlayerShare';
 import { useOpenGraph } from './hooks/useOpenGraph';
 import { ToastStack } from './components/ToastStack';
 import { UpdateBanner } from './components/UpdateBanner';
-import { useOfflineExport } from './hooks/useOfflineExport';
-import type { ExportSampleRate } from './utils/wavEncoder';
+import { useExportStudio } from './hooks/useExportStudio';
+import type { ExportStudioSettings } from './audio/export/types';
 import { useFxRackBootstrap } from './hooks/useFxRackBootstrap';
 import { useFxStore } from './store/fxStore';
 import { usePerformanceCapture } from './hooks/usePerformanceCapture';
@@ -60,7 +60,13 @@ function App() {
   // of App3DView constructing a second instance — see Problem A.
   const [studioDisplayHost, setStudioDisplayHost] = useState<HTMLDivElement | null>(null);
 
-  const { state: offlineExportState, exportWav, isExporting } = useOfflineExport();
+  const {
+    state: offlineExportState,
+    runExport,
+    cancel: cancelExport,
+    probe: probeExportModule,
+    isExporting,
+  } = useExportStudio();
   const {
     state: captureState,
     start: startCapture,
@@ -69,20 +75,36 @@ function App() {
   } = usePerformanceCapture();
 
   // Read at click time — none of this needs App to re-render while it changes.
-  const handleExportWav = useCallback(async (sampleRate: ExportSampleRate) => {
+  const handleExport = useCallback(async (settings: ExportStudioSettings) => {
     const fileData = engine.getModuleFileData();
     if (!fileData) return;
     const { moduleFileName, channelStates } = engine.getSnapshot();
     const muteMask = channelStates.map((ch) => (ch?.isMuted ?? 0) > 0);
-    await exportWav({
+    // What plays is what's exported (#453): the effective FX rack, if any module is on (mix only).
+    const fx = useFxStore.getState().exportSnapshot();
+    await runExport({
+      request: {
+        target: settings.target,
+        range: { kind: 'full' },
+        formats: settings.formats,
+        sampleRate: settings.sampleRate,
+        module: settings.module,
+        fileName: moduleFileName || 'export.mod',
+        ...(muteMask.some(Boolean) ? { muteMask } : {}),
+        includeMix: settings.includeMix,
+        fxOnMix: fx !== null,
+      },
       fileData,
-      fileName: moduleFileName || 'export.mod',
-      sampleRate,
-      ...(muteMask.some(Boolean) ? { muteMask } : {}),
-      // What plays is what's exported (#453): the effective FX rack, if any module is on.
-      fx: useFxStore.getState().exportSnapshot(),
+      packaging: settings.packaging,
+      skipSilentStems: settings.skipSilentStems,
+      fx,
     });
-  }, [engine, exportWav]);
+  }, [engine, runExport]);
+
+  const handleProbeExportModule = useCallback(async () => {
+    const fileData = engine.getModuleFileData();
+    return fileData ? probeExportModule(fileData) : null;
+  }, [engine, probeExportModule]);
 
   const handleStartCapture = useCallback(async () => {
     const renderer = window.currentPatternRenderer;
@@ -226,7 +248,9 @@ function App() {
     handleSequencerCellEdit: patternEditHandlers.handleSequencerCellEdit,
     handleExportPatternDump: patternEditHandlers.handleExportPatternDump,
     midiControls,
-    handleExportWav,
+    handleExport,
+    cancelExport,
+    handleProbeExportModule,
     handleStartCapture,
     stopCapture,
     offlineExportState,

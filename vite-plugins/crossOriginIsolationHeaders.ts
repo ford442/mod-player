@@ -12,6 +12,8 @@ export const CROSS_ORIGIN_ISOLATION_HEADERS: Record<string, string> = {
 
 export const THREE_CHUNK = 'three-r3f';
 export const REACT_VENDOR_CHUNK = 'react-vendor';
+/** fflate (the Export Studio's zip writer, #551): its own lazy chunk, loaded on the first bundle export. */
+export const ZIP_CHUNK = 'fflate';
 
 const NODE_MODULES = 'node_modules/';
 /** Packages the main app and the three.js ecosystem both import — they must live in neither's chunk. */
@@ -55,5 +57,8 @@ export function vendorManualChunk(id: string): string | undefined {
     return THREE_CHUNK;
   }
   if (isReactVendorModule(id)) return REACT_VENDOR_CHUNK;
+  // Top-level fflate only (three-stdlib's nested 0.6 copy matched the three rule above). Named, so
+  // verify-bundle-budget can check it stays lazy; no eager module imports it statically.
+  if (id.includes('node_modules/fflate/')) return ZIP_CHUNK;
   return undefined;
 }

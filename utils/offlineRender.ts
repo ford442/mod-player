@@ -67,19 +67,59 @@ function readChunk(
   return total;
 }
 
+export interface OfflineRenderBlock {
+  /** Views valid until the next `read()`; copy them to keep them. */
+  left: Float32Array;
+  right: Float32Array;
+  frames: number;
+}
+
 /**
- * Offline faster-than-realtime render using libopenmpt in a worker or main thread.
- * Uses the ext interactive interface when a mute mask is provided.
+ * A streaming offline render (#551): the module is created (under the mute mask, through the
+ * ext interactive interface) and `read()` hands out one block at a time, so a caller can encode
+ * as it renders instead of holding the whole song as float. `close()` frees the wasm side and
+ * must always be called.
  */
-export function renderModuleOffline(
-  lib: LibOpenMPT,
-  request: OfflineRenderRequest,
-): OfflineRenderResult {
+export interface OfflineRenderSession {
+  readonly sampleRate: number;
+  readonly metadataDurationSeconds: number;
+  readonly startSeconds: number;
+  readonly endSeconds: number;
+  /** Frames the range should take (0 when unknown / empty). With an explicit `endSeconds` the render is exactly this long. */
+  readonly targetFrames: number;
+  /** Frames handed out so far. */
+  readonly framesRendered: number;
+  readonly numChannels: number;
+  /** Next block, at most `maxFrames` (≤ OFFLINE_RENDER_MAX_BLOCK_FRAMES); null at the end. */
+  read(maxFrames?: number): OfflineRenderBlock | null;
+  close(): void;
+}
+
+/** Largest block `read()` returns: one second at 96 kHz. */
+export const OFFLINE_RENDER_MAX_BLOCK_FRAMES = 96000;
+
+export function openOfflineRender(lib: LibOpenMPT, request: OfflineRenderRequest): OfflineRenderSession {
   const sampleRate = request.sampleRate ?? EXPORT_SAMPLE_RATE;
   const filePtr = copyToHeap(lib, request.fileData);
 
   let extHandle: OpenMPTExtModule | null = null;
   let modPtr = 0;
+  let leftPtr = 0;
+  let rightPtr = 0;
+  let closed = false;
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    if (leftPtr) lib._free(leftPtr);
+    if (rightPtr) lib._free(rightPtr);
+    if (extHandle) {
+      destroyExtModule(lib, extHandle);
+    } else if (modPtr) {
+      lib._openmpt_module_destroy(modPtr);
+    }
+    lib._free(filePtr);
+  };
 
   try {
     if (request.muteMask && request.muteMask.some(Boolean)) {
@@ -114,6 +154,7 @@ export function renderModuleOffline(
       lib._openmpt_module_set_repeat_count(modPtr, 0);
     }
 
+    const numChannels = lib._openmpt_module_get_num_channels(modPtr);
     const metadataDurationSeconds = lib._openmpt_module_get_duration_seconds(modPtr);
     const startSeconds = request.startSeconds ?? 0;
     const endSeconds = request.endSeconds ?? metadataDurationSeconds;
@@ -122,43 +163,96 @@ export function renderModuleOffline(
       lib._openmpt_module_set_position_seconds(modPtr, startSeconds);
     }
 
-    const leftPtr = mallocOrThrow(lib, 4 * CHUNK_FRAMES, 'offline render buffer');
-    let rightPtr: number;
-    try {
-      rightPtr = mallocOrThrow(lib, 4 * CHUNK_FRAMES, 'offline render buffer');
-    } catch (err) {
-      lib._free(leftPtr);
-      throw err;
-    }
+    leftPtr = mallocOrThrow(lib, 4 * CHUNK_FRAMES, 'offline render buffer');
+    rightPtr = mallocOrThrow(lib, 4 * CHUNK_FRAMES, 'offline render buffer');
 
+    const targetFrames = Math.ceil(Math.max(0, endSeconds - startSeconds) * sampleRate);
+    const explicitEnd = request.endSeconds !== undefined;
+    let framesRendered = 0;
+    let done = false;
+    const blockLeft = new Float32Array(OFFLINE_RENDER_MAX_BLOCK_FRAMES);
+    const blockRight = new Float32Array(OFFLINE_RENDER_MAX_BLOCK_FRAMES);
+
+    /** One CHUNK_FRAMES read with the original stop rules; returns frames written into the block. */
+    const readOneChunk = (into: number, want: number): number => {
+      const positionBefore = lib._openmpt_module_get_position_seconds(modPtr);
+      if (positionBefore >= endSeconds - 1e-9) {
+        done = true;
+        return 0;
+      }
+      const written = readChunk(lib, modPtr, sampleRate, want, leftPtr, rightPtr);
+      if (written <= 0) {
+        done = true;
+        return 0;
+      }
+      // An explicit range ends exactly at its last frame; the whole song keeps the module's own end.
+      const keep = explicitEnd && targetFrames > 0 ? Math.min(written, targetFrames - framesRendered) : written;
+      blockLeft.set(new Float32Array(lib.HEAPF32.buffer, leftPtr, keep), into);
+      blockRight.set(new Float32Array(lib.HEAPF32.buffer, rightPtr, keep), into);
+      framesRendered += keep;
+      if (targetFrames > 0 && framesRendered >= targetFrames) {
+        done = true;
+        return keep;
+      }
+      const positionAfter = lib._openmpt_module_get_position_seconds(modPtr);
+      if (positionAfter >= endSeconds - 1e-9) done = true;
+      else if (positionAfter <= positionBefore + 1e-12 && written < want) done = true;
+      return written;
+    };
+
+    return {
+      sampleRate,
+      metadataDurationSeconds,
+      startSeconds,
+      endSeconds,
+      targetFrames,
+      numChannels,
+      get framesRendered() {
+        return framesRendered;
+      },
+      read(maxFrames = sampleRate) {
+        if (closed) throw new Error('offline render session is closed');
+        if (done) return null;
+        const limit = Math.max(1, Math.min(OFFLINE_RENDER_MAX_BLOCK_FRAMES, Math.floor(maxFrames)));
+        let filled = 0;
+        // Whole CHUNK_FRAMES reads keep the stop rules (and the 128-frame quanta) of the
+        // original single-buffer render, so the concatenated stream is identical to it.
+        while (!done && filled + CHUNK_FRAMES <= limit) {
+          filled += readOneChunk(filled, CHUNK_FRAMES);
+        }
+        if (filled === 0 && !done) {
+          // A block smaller than one chunk was asked for.
+          filled = readOneChunk(0, Math.min(CHUNK_FRAMES, limit));
+        }
+        if (filled === 0) return null;
+        return { left: blockLeft.subarray(0, filled), right: blockRight.subarray(0, filled), frames: filled };
+      },
+      close,
+    };
+  } catch (err) {
+    close();
+    throw err;
+  }
+}
+
+/**
+ * Offline faster-than-realtime render using libopenmpt in a worker or main thread.
+ * Uses the ext interactive interface when a mute mask is provided. Holds the whole range as
+ * float; streaming callers use `openOfflineRender()`.
+ */
+export function renderModuleOffline(
+  lib: LibOpenMPT,
+  request: OfflineRenderRequest,
+): OfflineRenderResult {
+  const session = openOfflineRender(lib, request);
+  try {
     const leftChunks: Float32Array[] = [];
     const rightChunks: Float32Array[] = [];
     let totalFrames = 0;
-    const targetFrames = Math.ceil(Math.max(0, endSeconds - startSeconds) * sampleRate);
-
-    try {
-      while (true) {
-        const positionBefore = lib._openmpt_module_get_position_seconds(modPtr);
-        if (positionBefore >= endSeconds - 1e-9) break;
-
-        const written = readChunk(lib, modPtr, sampleRate, CHUNK_FRAMES, leftPtr, rightPtr);
-        if (written <= 0) break;
-
-        const leftView = new Float32Array(lib.HEAPF32.buffer, leftPtr, written);
-        const rightView = new Float32Array(lib.HEAPF32.buffer, rightPtr, written);
-        leftChunks.push(new Float32Array(leftView));
-        rightChunks.push(new Float32Array(rightView));
-        totalFrames += written;
-
-        if (targetFrames > 0 && totalFrames >= targetFrames) break;
-
-        const positionAfter = lib._openmpt_module_get_position_seconds(modPtr);
-        if (positionAfter >= endSeconds - 1e-9) break;
-        if (positionAfter <= positionBefore + 1e-12 && written < CHUNK_FRAMES) break;
-      }
-    } finally {
-      lib._free(leftPtr);
-      lib._free(rightPtr);
+    for (let block = session.read(); block; block = session.read()) {
+      leftChunks.push(block.left.slice());
+      rightChunks.push(block.right.slice());
+      totalFrames += block.frames;
     }
 
     const left = new Float32Array(totalFrames);
@@ -176,17 +270,12 @@ export function renderModuleOffline(
     return {
       left,
       right,
-      sampleRate,
-      metadataDurationSeconds,
-      renderedDurationSeconds: totalFrames / sampleRate,
+      sampleRate: session.sampleRate,
+      metadataDurationSeconds: session.metadataDurationSeconds,
+      renderedDurationSeconds: totalFrames / session.sampleRate,
       frameCount: totalFrames,
     };
   } finally {
-    if (extHandle) {
-      destroyExtModule(lib, extHandle);
-    } else if (modPtr) {
-      lib._openmpt_module_destroy(modPtr);
-    }
-    lib._free(filePtr);
+    session.close();
   }
 }
