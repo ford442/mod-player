@@ -196,6 +196,33 @@ calls while lost, draws + real pixels after the restore, and no WebGL `INVALID_*
 
 ---
 
+## Release visual audit (`SMOKE_PROFILE=audit`, #559 / #563)
+
+A mode of this same script, not a second harness: `npm run smoke:visual:audit` runs, in order,
+
+1. **v0.55 cap readback** — a fixture with a note-on, a sustain and an expression-only cell is rendered at fixed uniforms on its own device, only the top-cap region is read back (`copyTextureToBuffer` + `mapAsync`), and the test asserts B>R for note-on and sustain, R>B for expression-only. It also checks that `public/shaders/patternv0.55.wgsl` equals the `npm run sync:shaders` output.
+2. **Shader inventory** — every id in `ALL_SHADER_IDS` (xm-player: 31) and the go profile's single shader, each with compile, pattern render, playhead animation (n/a for video shaders) and hit-testing (n/a without embedded controls). The expected sets are read from `appConfig.ts` (`scripts/lib/load-app-config.mjs`), never hand-listed.
+3. **Viewport matrix** — 6 viewports × DPR × themes × stage / `?lite=1` × 4 surfaces (main layout, song map, MIDI out, Copy diagnostics), pruned as listed by `buildAuditMatrix` (`scripts/lib/visual-audit-config.mjs`). DOM checks on every capture: horizontal scroll, controls outside the viewport, contrast, canvas backing-store size, context type (a black or silently-WebGL2 WebGPU capture fails).
+
+```bash
+# headed Chromium under Xvfb — headless fails the app's own swapchain probe on a GPU-less host
+npm run build
+xvfb-run -a -s "-screen 0 2600x1500x24" env BASE_URL=http://localhost:4173 BASE_URL_GO=http://localhost:4174 npm run smoke:visual:audit
+```
+
+The go profile needs its own build **without touching `build:go`**: `VITE_PUBLIC_MODE=1 npx vite build --outDir <dir>`, then `vite preview --outDir <dir> --port 4174`. Omit `BASE_URL_GO` (or set `AUDIT_SKIP_GO=1`) to skip it.
+
+| Env var | Meaning |
+|---|---|
+| `AUDIT_OUT` | output dir (default `docs/planning/assets/release-visual-audit/`, holds the screenshots and `report.json`) |
+| `AUDIT_PHASES` | comma list of `cap,inventory,matrix` |
+| `AUDIT_SHADERS` | restrict the inventory to these shader ids |
+| `AUDIT_ONLY` | restrict the matrix to capture ids that contain this text |
+| `AUDIT_KEEP` | `1` = do not clear the output dir before a full matrix run |
+| `AUDIT_SKIP_GO` | `1` = skip the go profile |
+
+Determinism: `page.clock.install()` + `setFixedTime()` before navigation, the pattern pinned to row 8, adapter + two rAFs awaited. Every capture records its effective DPR, the canvas backing-store size and the context type. A full-page screenshot that Playwright cannot finish (software WebGPU can starve the compositor) falls back to CDP `captureBeyondViewport`; the method is recorded as `screenshotMethod` in `report.json`. Baselines stay a manual artifact: the screenshots are for people to look at, nothing diffs them. Findings go in `docs/planning/release-visual-audit.md`.
+
 ## Manual WebGPU desktop checklist
 
 Run against **`npm run dev`** (DURA parity only logs in dev builds).

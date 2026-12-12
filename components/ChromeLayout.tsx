@@ -57,12 +57,12 @@ export function ChromeLayout({ studioDisplayHost = null }: ChromeLayoutProps = {
         <PanelBoundary name="library" label="The library and playlist">
           <LibraryAndPlaylistSection />
         </PanelBoundary>
-        <div className="mt-8 text-center text-xs opacity-50">
-          <p>{moduleFormatsSummary()}</p>
-          <p>WebGPU required for visualization.</p>
+        <div className="mt-8 text-center text-xs">
+          <p className="opacity-50">{moduleFormatsSummary()}</p>
+          <p className="opacity-50">WebGPU required for visualization.</p>
           <button
             onClick={() => setShowMovingHead(true)}
-            className="mt-3 px-3 py-1 text-xs bg-cyan-900/50 hover:bg-cyan-800/70 border border-cyan-700 rounded text-cyan-300"
+            className="mt-3 px-3 py-1 text-xs bg-[var(--panel-inset)] hover:bg-[var(--panel-raised)] border border-[var(--text-accent)] rounded text-[var(--text-accent)]"
           >
             DIY Moving Head
           </button>
