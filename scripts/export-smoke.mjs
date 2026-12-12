@@ -10,6 +10,11 @@
  *  2. Mix export as 24-bit through `showSaveFilePicker`, stubbed onto an OPFS file so the
  *     FileSystemWritableFileStream path really runs; checks the file written.
  *  3. Cancel mid-render: the panel reports the cancel and no file is produced.
+ *  4. Phase 2: an order/row region of the mix as WAV 16-bit + FLAC 16-bit with loop points → zip.
+ *     Checks the FLAC header (STREAMINFO, MD5 present, Vorbis comments, riff/smpl block, LOOPSTART /
+ *     LOOPLENGTH), that WAV and FLAC hold the same frames, that the length is the region's, the
+ *     WAV smpl chunk, the README's region lines, and (when ffmpeg is on PATH) that ffmpeg decodes
+ *     the FLAC without a single error and to the WAV's samples.
  *
  * Usage (preview must be running on a built dist/):
  *   npm run build && npm run preview -- --port 4173 --host 127.0.0.1 &
@@ -22,6 +27,7 @@
  *   EXPORT_MAX_MEMORY_MB  peak page memory gate (default 1024)
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,7 +120,7 @@ async function openApp(browser, { hidePickers, opfsPicker }) {
 }
 
 async function setFormats(page, wanted) {
-  for (const label of ['WAV 16-bit', 'WAV 24-bit', 'WAV 32-bit float']) {
+  for (const label of ['WAV 16-bit', 'WAV 24-bit', 'WAV 32-bit float', 'FLAC 16-bit', 'FLAC 24-bit']) {
     const box = page.getByLabel(label, { exact: true });
     if ((await box.isChecked()) !== wanted.includes(label)) await box.click();
   }
@@ -291,6 +297,120 @@ async function cancelScenario(browser) {
   }
 }
 
+
+/** STREAMINFO + metadata of a FLAC file (no audio decode: tests/helpers/flacDecode.ts does that in vitest). */
+function parseFlacMetadata(bytes) {
+  const out = { magic: String.fromCharCode(...bytes.subarray(0, 4)), blocks: [], comments: new Map(), riff: null };
+  let at = 4;
+  for (let last = false; !last; ) {
+    last = (bytes[at] & 0x80) !== 0;
+    const type = bytes[at] & 0x7f;
+    const length = (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3];
+    const body = bytes.subarray(at + 4, at + 4 + length);
+    out.blocks.push(type);
+    if (type === 0) {
+      const v = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      const packed = v.getUint32(10);
+      out.sampleRate = packed >>> 12;
+      out.bits = ((packed >>> 4) & 31) + 1;
+      out.totalSamples = (packed & 15) * 2 ** 32 + v.getUint32(14);
+      out.md5Set = body.subarray(18, 34).some((b) => b !== 0);
+    } else if (type === 4) {
+      const v = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      let p = 4 + v.getUint32(0, true);
+      const n = v.getUint32(p, true);
+      p += 4;
+      for (let i = 0; i < n; i++) {
+        const l = v.getUint32(p, true);
+        const text = new TextDecoder().decode(body.subarray(p + 4, p + 4 + l));
+        p += 4 + l;
+        const eq = text.indexOf('=');
+        out.comments.set(text.slice(0, eq).toUpperCase(), text.slice(eq + 1));
+      }
+    } else if (type === 2 && String.fromCharCode(...body.subarray(0, 4)) === 'riff') {
+      out.riff = body.slice(4);
+    }
+    at += 4 + length;
+  }
+  return out;
+}
+
+async function flacRegionScenario(browser) {
+  console.log('\n[4] order/row region as WAV 16-bit + FLAC 16-bit, loop points on');
+  const { context, page, consoleLines } = await openApp(browser, { hidePickers: true, opfsPicker: false });
+  try {
+    await page.getByRole('radio', { name: 'Mix' }).click();
+    await setFormats(page, ['WAV 16-bit', 'FLAC 16-bit']);
+    await page.getByRole('radio', { name: 'Order / row' }).click();
+    await page.getByLabel('Start order', { exact: true }).fill('1');
+    await page.getByLabel('end of song', { exact: true }).uncheck();
+    await page.getByLabel('End order', { exact: true }).fill('3');
+    const regionLine = await page.getByTestId('export-region').textContent();
+    console.log(`  panel: ${regionLine} — ${await page.getByTestId('export-estimate').textContent()}`);
+    check(/order 01 row 00 → order 03 row 00/.test(regionLine ?? ''), 'the panel shows the region it will export');
+    const downloaded = page.waitForEvent('download', { timeout: MAX_SECONDS * 1000 });
+    await page.getByRole('button', { name: 'Export mix (zip)', exact: true }).click();
+    const download = await downloaded;
+    const scratch = mkdtempSync(join(tmpdir(), 'export-smoke-'));
+    const path = join(scratch, download.suggestedFilename());
+    await download.saveAs(path);
+    check(/^4-mat_madness-export\.zip$/.test(download.suggestedFilename()), `zip name ${download.suggestedFilename()}`);
+    const files = unzipSync(new Uint8Array(readFileSync(path)));
+    const names = Object.keys(files).sort();
+    console.log(`  zip: ${names.join(', ')}`);
+    check(names.join() === 'README.txt,mix.flac,mix.wav', 'zip holds mix.wav, mix.flac and README.txt');
+
+    const wav = parseWav(files['mix.wav']);
+    const wavFrames = wav.data.length / 4;
+    const flac = parseFlacMetadata(files['mix.flac']);
+    check(flac.magic === 'fLaC' && flac.blocks[0] === 0, 'FLAC starts with fLaC + STREAMINFO');
+    check(flac.sampleRate === 48000 && flac.bits === 16, `FLAC is ${flac.sampleRate} Hz / ${flac.bits}-bit`);
+    check(flac.totalSamples === wavFrames && wavFrames > 0, `WAV and FLAC hold the same ${wavFrames} frames`);
+    check(flac.md5Set === true, 'STREAMINFO carries the audio MD5');
+    check(flac.comments.get('TITLE') !== undefined || flac.comments.get('COMMENT') === 'Mix', `Vorbis comments: ${[...flac.comments.keys()].join(', ')}`);
+    check(
+      flac.comments.get('LOOPSTART') === '0' && flac.comments.get('LOOPLENGTH') === String(wavFrames) && flac.riff?.length === 8 + 60,
+      'FLAC carries LOOPSTART / LOOPLENGTH and the riff smpl block',
+    );
+    const smpl = wav.chunks.smpl;
+    const wavView = new DataView(files['mix.wav'].buffer, files['mix.wav'].byteOffset);
+    check(
+      Boolean(smpl) && wavView.getUint32(smpl.offset + 28, true) === 1 && wavView.getUint32(smpl.offset + 44, true) === 0 && wavView.getUint32(smpl.offset + 48, true) === wavFrames - 1,
+      `WAV smpl chunk loops frames 0…${wavFrames - 1}`,
+    );
+    check(files['mix.flac'].length < files['mix.wav'].length, `FLAC is ${((100 * files['mix.flac'].length) / files['mix.wav'].length).toFixed(0)} % of the WAV`);
+
+    const readme = strFromU8(files['README.txt']);
+    const span = /(\d+):(\d\d\.\d{3}) – (\d+):(\d\d\.\d{3}) on the song's clock/.exec(readme);
+    check(/Region: {8}order\/row range: order 01 row 00 to order 03 row 00/.test(readme) && span !== null, 'README records the region');
+    if (span) {
+      const secs = (m, s) => Number(m) * 60 + Number(s);
+      const expected = secs(span[3], span[4]) - secs(span[1], span[2]);
+      check(Math.abs(wavFrames / 48000 - expected) < 0.002, `length ${(wavFrames / 48000).toFixed(3)} s matches the README's region (${expected.toFixed(3)} s)`);
+    }
+    check(/Loop points: {3}the whole file is marked as one forward loop/.test(readme) && /FLAC 16-bit lossless/.test(readme), 'README records loop points and the FLAC format');
+
+    const ffmpeg = spawnSync('ffmpeg', ['-version']);
+    if (ffmpeg.status === 0) {
+      const flacPath = join(scratch, 'mix.flac');
+      writeFileSync(flacPath, files['mix.flac']);
+      const decoded = spawnSync('ffmpeg', ['-v', 'error', '-i', flacPath, '-f', 's16le', '-'], { maxBuffer: 1 << 30 });
+      const pcm = new Int16Array(decoded.stdout.buffer.slice(decoded.stdout.byteOffset, decoded.stdout.byteOffset + decoded.stdout.length));
+      const wavPcm = new Int16Array(wav.data.slice().buffer);
+      let same = pcm.length === wavPcm.length;
+      for (let i = 0; same && i < pcm.length; i++) if (pcm[i] !== wavPcm[i]) same = false;
+      check(decoded.status === 0 && decoded.stderr.length === 0, 'ffmpeg decodes the FLAC without errors');
+      check(same, 'ffmpeg’s decode of the FLAC equals the WAV, sample for sample');
+    } else {
+      console.log('  · ffmpeg not on PATH: skipping the external decode');
+    }
+    rmSync(scratch, { recursive: true, force: true });
+    check(consoleLines.length === 0, `no console errors${consoleLines.length ? `: ${consoleLines.join(' / ')}` : ''}`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   mkdirSync(OUTPUT_DIR, { recursive: true });
   console.log('Export Studio smoke (#551)');
@@ -309,6 +429,7 @@ async function main() {
     await stemsScenario(browser);
     await pickerScenario(browser);
     await cancelScenario(browser);
+    await flacRegionScenario(browser);
   } finally {
     await close();
   }

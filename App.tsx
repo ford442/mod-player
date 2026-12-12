@@ -85,7 +85,7 @@ function App() {
     await runExport({
       request: {
         target: settings.target,
-        range: { kind: 'full' },
+        range: settings.range,
         formats: settings.formats,
         sampleRate: settings.sampleRate,
         module: settings.module,
