@@ -36,6 +36,17 @@ export const EXPORT_SAMPLE_RATE_OPTIONS: readonly { rate: ExportSampleRate; labe
   { rate: HIGH_RES_SAMPLE_RATE, label: '96 kHz' },
 ];
 
+/**
+ * Frames a span of `seconds` takes at `sampleRate`: `ceil(seconds × rate)`, except that a span
+ * that is a whole number of frames up to float noise (libopenmpt's clock is a sum of tick
+ * lengths, so 1.92 s at 48 kHz can come out as 92160.00000000001) is not rounded up to one more.
+ */
+export function framesForSpan(seconds: number, sampleRate: number): number {
+  const exact = Math.max(0, seconds) * sampleRate;
+  const nearest = Math.round(exact);
+  return Math.abs(exact - nearest) < 1e-6 ? nearest : Math.ceil(exact);
+}
+
 /** One video frame at 30 fps — used as duration parity tolerance. */
 export const EXPORT_FRAME_SECONDS = 1 / 30;
 
@@ -88,7 +99,8 @@ export interface WavEncodeOptions {
   interleaved?: boolean;
 }
 
-const DEFAULT_DITHER_SEED = 0x5eed_d17e;
+/** Fixed default dither seed, shared with the FLAC encoder: WAV and FLAC of one render hold the same samples. */
+export const DEFAULT_DITHER_SEED = 0x5eed_d17e;
 
 /** RIFF sizes are u32; above this the file is written as RF64 (EBU Tech 3306). */
 export const RIFF_MAX_BYTES = 0xffff_ffff;
@@ -98,7 +110,7 @@ const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 const textEncoder = new TextEncoder();
 
 /** xorshift32: tiny, fast, deterministic. Returns a uniform value in [0, 1). */
-class DitherRng {
+export class DitherRng {
   private state: number;
 
   constructor(seed: number) {
@@ -120,7 +132,7 @@ class DitherRng {
   }
 }
 
-function quantize(sample: number, scale: number, max: number, noise: number): number {
+export function quantize(sample: number, scale: number, max: number, noise: number): number {
   // Symmetric scale (2^(N−1)) keeps the transfer function linear; +1.0 clips to max.
   const v = Math.round(sample * scale + noise);
   if (v > max) return max;
