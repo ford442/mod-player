@@ -10,9 +10,9 @@
  */
 import type { FxRackState } from '../fx/types';
 import { FX_MODULE_IDS, isModuleActive } from '../fx/types';
-import { WavStreamEncoder, type WavInfoTags } from '../../utils/wavEncoder';
 import type { ExportJobPcm } from './runExportJob';
 import { buildBundleReadme, type ReadmeJobSummary } from './bundleReadme';
+import { createFormatEncoder, type ExportTags } from './formatEncoders';
 import type { BundleSink } from './bundleSink';
 import { startExportJob, type ExportJobOutcome, type ExportWorkerLike } from './exportJobClient';
 import type { ExportJob, ExportJobFile, ExportPlan, ExportRequest } from './types';
@@ -71,7 +71,7 @@ export function fxRackSummary(fx: FxRackState | null | undefined): string | null
   return active.length ? active.join(' → ') : null;
 }
 
-function jobTags(request: ExportRequest, job: ExportJob, software: string): WavInfoTags {
+function jobTags(request: ExportRequest, job: ExportJob, software: string): ExportTags {
   const mod = request.module;
   return {
     title: job.kind === 'mix' ? mod.title : `${mod.title || request.fileName} — ${job.label}`,
@@ -81,16 +81,13 @@ function jobTags(request: ExportRequest, job: ExportJob, software: string): WavI
   };
 }
 
-function encodePcm(job: ExportJob, left: Float32Array, right: Float32Array, sampleRate: number, tags: WavInfoTags) {
+function encodePcm(job: ExportJob, left: Float32Array, right: Float32Array, sampleRate: number, tags: ExportTags) {
   const files: ExportJobFile[] = [];
   let peak = 0;
+  // The FX tail makes the file longer than the dry render; the loop stays the whole file.
+  const loop = job.loopWholeFile ? { startFrame: 0, endFrame: Number.MAX_SAFE_INTEGER } : undefined;
   for (const output of job.outputs) {
-    const encoder = new WavStreamEncoder({
-      sampleRate,
-      format: output.format.sampleFormat,
-      dither: output.format.dither,
-      info: tags,
-    });
+    const encoder = createFormatEncoder(output.format, { sampleRate, tags, loop });
     encoder.push(left, right);
     const result = encoder.finish();
     peak = Math.max(peak, result.peak);
@@ -118,9 +115,11 @@ export async function runExportSession(options: ExportSessionOptions): Promise<E
     let jobFiles: ExportJobFile[];
     let jobPeak: number;
     let frameCount: number;
+    let span: { startSeconds: number; endSeconds: number } | undefined;
     if (outcome.kind === 'pcm') {
       const { pcm } = outcome;
       frameCount = pcm.frameCount;
+      span = { startSeconds: pcm.startSeconds, endSeconds: pcm.endSeconds };
       renderedDurationSeconds = Math.max(renderedDurationSeconds, pcm.renderedDurationSeconds);
       metadataDurationSeconds = pcm.metadataDurationSeconds;
       let left: Float32Array = pcm.left;
@@ -138,6 +137,9 @@ export async function runExportSession(options: ExportSessionOptions): Promise<E
       jobFiles = result.files;
       jobPeak = result.peak;
       frameCount = result.frameCount;
+      if (result.startSeconds !== undefined && result.endSeconds !== undefined) {
+        span = { startSeconds: result.startSeconds, endSeconds: result.endSeconds };
+      }
       renderedDurationSeconds = Math.max(renderedDurationSeconds, result.renderedDurationSeconds);
       metadataDurationSeconds = result.metadataDurationSeconds;
     }
@@ -145,7 +147,7 @@ export async function runExportSession(options: ExportSessionOptions): Promise<E
 
     if (job.kind === 'stem' && jobPeak === 0 && options.skipSilentStems) {
       skippedSilent.push(job.label);
-      summaries.set(job.id, { job, paths: [], peak: 0, frameCount, skippedSilent: true });
+      summaries.set(job.id, { job, paths: [], peak: 0, frameCount, skippedSilent: true, ...(span ? { span } : {}) });
       status(job, 'skipped', 1);
       return;
     }
@@ -154,7 +156,14 @@ export async function runExportSession(options: ExportSessionOptions): Promise<E
       await sink.addFile(file.path, file.blob);
       files++;
     }
-    summaries.set(job.id, { job, paths: jobFiles.map((f) => f.path), peak: jobPeak, frameCount, skippedSilent: false });
+    summaries.set(job.id, {
+      job,
+      paths: jobFiles.map((f) => f.path),
+      peak: jobPeak,
+      frameCount,
+      skippedSilent: false,
+      ...(span ? { span } : {}),
+    });
     status(job, 'done', 1);
   };
 

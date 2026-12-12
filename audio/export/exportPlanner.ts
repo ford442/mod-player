@@ -5,7 +5,8 @@
  *
  * Each job is one offline render; every format of a job is encoded from that one render.
  */
-import { wavBytesPerSample } from '../../utils/wavEncoder';
+import { framesForSpan, wavBytesPerSample } from '../../utils/wavEncoder';
+import { approximateRegionSeconds, validateRegion } from './regions';
 import {
   MAX_EXPORT_WORKERS,
   type ExportFormatSpec,
@@ -13,6 +14,7 @@ import {
   type ExportJobOutput,
   type ExportPlan,
   type ExportRequest,
+  type ExportRegion,
 } from './types';
 
 /** Header + LIST + smpl allowance per file. */
@@ -24,6 +26,27 @@ const FILE_OVERHEAD_BYTES = 512;
  * The panel switches to a measured ETA once jobs report progress.
  */
 export const ASSUMED_RENDER_SPEED = 50;
+
+/**
+ * FLAC's size relative to the 16 / 24-bit PCM it holds, for the estimate: tracker mixes with the
+ * fixed-predictor encoder land at ~0.55–0.65 (16-bit) and ~0.7–0.8 (24-bit); a sparse module is
+ * far smaller (silence is a constant subframe). Measured on the committed test modules in
+ * tests/wasm/exportFlac.test.ts, which also pins the bound `maxBytes` relies on (≤ PCM + framing).
+ */
+export const FLAC_ESTIMATED_RATIO: Record<16 | 24, number> = { 16: 0.62, 24: 0.75 };
+
+/** FLAC framing on top of verbatim PCM, worst case: ≈ 18 bytes of header + CRC per 4096-frame block, plus metadata. */
+const FLAC_FRAMING_RATIO = 0.003;
+
+/** Metadata (STREAMINFO, tags, loop block) allowance for FLAC. */
+const FLAC_OVERHEAD_BYTES = 2048;
+
+/**
+ * Assumed speed of the FLAC encoder on one worker, × realtime (the pure-TS fixed-predictor coder
+ * measures ~110–130× on a desktop core; this leaves room for slower machines). It runs after
+ * every render block, so its time adds to the job's.
+ */
+export const ASSUMED_FLAC_ENCODE_SPEED = 90;
 
 const MAX_NAME_LENGTH = 40;
 
@@ -63,14 +86,12 @@ export function moduleBaseName(fileName: string): string {
   return sanitizeFileComponent(leaf.replace(/\.[^.]+$/, '')) || 'export';
 }
 
-function extensionOf(format: ExportFormatSpec): string {
-  switch (format.container) {
-    case 'wav':
-      return 'wav';
-  }
+export function extensionOf(format: ExportFormatSpec): string {
+  return format.container;
 }
 
 function formatSuffix(format: ExportFormatSpec): string {
+  if (format.container === 'flac') return `${format.bitDepth}bit`;
   switch (format.sampleFormat) {
     case 'pcm16':
       return '16bit';
@@ -82,12 +103,28 @@ function formatSuffix(format: ExportFormatSpec): string {
 }
 
 function formatKey(format: ExportFormatSpec): string {
-  return `${format.container}:${format.sampleFormat}`;
+  return format.container === 'flac' ? `flac:${format.bitDepth}` : `wav:${format.sampleFormat}`;
 }
 
-/** Bytes per stereo frame of a format (lossless PCM: exact). */
+/** Bytes per stereo frame of the PCM a format holds. */
+function pcmBytesPerFrame(format: ExportFormatSpec): number {
+  return format.container === 'flac' ? 2 * (format.bitDepth / 8) : 2 * wavBytesPerSample(format.sampleFormat);
+}
+
+/** Expected bytes per stereo frame: exact for WAV, a typical-music ratio for FLAC. */
 export function bytesPerFrame(format: ExportFormatSpec): number {
-  return 2 * wavBytesPerSample(format.sampleFormat);
+  const pcm = pcmBytesPerFrame(format);
+  return format.container === 'flac' ? pcm * FLAC_ESTIMATED_RATIO[format.bitDepth] : pcm;
+}
+
+/** Largest bytes per stereo frame: PCM, plus FLAC's framing when the audio does not compress. */
+export function maxBytesPerFrame(format: ExportFormatSpec): number {
+  const pcm = pcmBytesPerFrame(format);
+  return format.container === 'flac' ? pcm * (1 + FLAC_FRAMING_RATIO) : pcm;
+}
+
+function overheadBytes(format: ExportFormatSpec): number {
+  return format.container === 'flac' ? FLAC_OVERHEAD_BYTES : FILE_OVERHEAD_BYTES;
 }
 
 function outputsFor(stem: string, formats: readonly ExportFormatSpec[]): ExportJobOutput[] {
@@ -125,13 +162,29 @@ export function planExport(request: ExportRequest, options: { hardwareConcurrenc
   const duration = Math.max(0, module.durationSeconds);
   let startSeconds = 0;
   let endSeconds: number | undefined;
+  let region: ExportRegion | undefined;
+  let loopPoints = false;
   if (request.range.kind === 'seconds') {
     startSeconds = Math.min(Math.max(0, request.range.startSeconds), duration);
     endSeconds = Math.min(Math.max(startSeconds, request.range.endSeconds), duration);
     if (!(endSeconds > startSeconds)) throw new ExportPlanError('The export range is empty');
+    loopPoints = request.range.loopPoints === true;
+  } else if (request.range.kind === 'region') {
+    region = request.range.region;
+    const problem = validateRegion(module, region);
+    if (problem) throw new ExportPlanError(problem);
+    // The worker resolves the positions on libopenmpt's clock; this is the estimate of the same span.
+    const approx = approximateRegionSeconds(module, region);
+    startSeconds = approx.startSeconds;
+    endSeconds = approx.endSeconds;
+    // Without the probe's order list the estimate knows nothing about positions; the worker
+    // resolves (and refuses an empty region) on the real module.
+    if (module.orders && !(endSeconds > startSeconds)) throw new ExportPlanError('The export region is empty');
+    if (!module.orders) endSeconds = Math.max(endSeconds, duration);
+    loopPoints = region.loopPoints;
   }
   const rangeSeconds = (endSeconds ?? duration) - startSeconds;
-  const framesPerJob = Math.ceil(rangeSeconds * request.sampleRate);
+  const framesPerJob = framesForSpan(rangeSeconds, request.sampleRate);
 
   const numChannels = module.numChannels;
   const liveMask = request.muteMask ?? [];
@@ -141,6 +194,8 @@ export function planExport(request: ExportRequest, options: { hardwareConcurrenc
   const common = {
     startSeconds,
     ...(endSeconds !== undefined ? { endSeconds } : {}),
+    ...(region ? { region } : {}),
+    ...(loopPoints ? { loopWholeFile: true } : {}),
     sampleRate: request.sampleRate,
   };
 
@@ -193,14 +248,20 @@ export function planExport(request: ExportRequest, options: { hardwareConcurrenc
     }
   }
 
-  const estimatedBytes = jobs.reduce(
-    (total, job) =>
-      total + job.outputs.reduce((n, o) => n + FILE_OVERHEAD_BYTES + framesPerJob * bytesPerFrame(o.format), 0),
-    0,
-  );
+  const sumBytes = (perFrame: (f: ExportFormatSpec) => number) =>
+    jobs.reduce(
+      (total, job) =>
+        total + job.outputs.reduce((n, o) => n + overheadBytes(o.format) + framesPerJob * perFrame(o.format), 0),
+      0,
+    );
+  const estimatedBytes = sumBytes(bytesPerFrame);
+  const maxBytes = sumBytes(maxBytesPerFrame);
   const workers = exportWorkerCount(jobs.length, options.hardwareConcurrency ?? 4);
   const waves = Math.ceil(jobs.length / workers);
-  const estimatedSeconds = (waves * rangeSeconds) / ASSUMED_RENDER_SPEED;
+  // A job renders, then every FLAC output encodes each block on the same worker.
+  const flacOutputs = Math.max(0, ...jobs.map((j) => j.outputs.filter((o) => o.format.container === 'flac').length));
+  const secondsPerJob = rangeSeconds / ASSUMED_RENDER_SPEED + (flacOutputs * rangeSeconds) / ASSUMED_FLAC_ENCODE_SPEED;
+  const estimatedSeconds = waves * secondsPerJob;
 
-  return { jobs, bundle, name, framesPerJob, estimatedBytes, estimatedSeconds, workers };
+  return { jobs, bundle, name, framesPerJob, estimatedBytes, maxBytes, estimatedSeconds, workers };
 }

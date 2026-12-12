@@ -1,5 +1,5 @@
 import type { LibOpenMPT } from '../types';
-import { EXPORT_SAMPLE_RATE } from './wavEncoder';
+import { EXPORT_SAMPLE_RATE, framesForSpan } from './wavEncoder';
 import { copyToHeap, mallocOrThrow } from './wasmHeap';
 import {
   applyChannelMuteMask,
@@ -23,6 +23,17 @@ export interface OfflineRenderRequest {
   muteMask?: boolean[];
   startSeconds?: number;
   endSeconds?: number;
+  /**
+   * Start at a pattern position instead of a time (#551, phase 2): libopenmpt seeks to the row
+   * (`set_position_order_row`) and the session reports the seconds it landed on. Overrides
+   * `startSeconds`.
+   */
+  startPosition?: { order: number; row: number };
+  /**
+   * Stop where this position would start, or at the end of the song (`'song-end'`). Like an
+   * explicit `endSeconds`, the render then ends exactly on its last frame. Overrides `endSeconds`.
+   */
+  endPosition?: { order: number; row: number } | 'song-end';
 }
 
 export interface OfflineRenderResult {
@@ -156,18 +167,47 @@ export function openOfflineRender(lib: LibOpenMPT, request: OfflineRenderRequest
 
     const numChannels = lib._openmpt_module_get_num_channels(modPtr);
     const metadataDurationSeconds = lib._openmpt_module_get_duration_seconds(modPtr);
-    const startSeconds = request.startSeconds ?? 0;
-    const endSeconds = request.endSeconds ?? metadataDurationSeconds;
 
-    if (startSeconds > 0) {
+    // Positions resolve on libopenmpt's own clock, so a region starts on the exact row boundary.
+    const seekToPosition = (p: { order: number; row: number }, what: string): number => {
+      const orders = lib._openmpt_module_get_num_orders(modPtr);
+      if (!Number.isInteger(p.order) || p.order < 0 || p.order >= orders) {
+        throw new Error(`The ${what} order ${p.order} is not in this song (${orders} orders)`);
+      }
+      const pattern = lib._openmpt_module_get_order_pattern(modPtr, p.order);
+      const rows = lib._openmpt_module_get_pattern_num_rows(modPtr, pattern);
+      if (!Number.isInteger(p.row) || p.row < 0 || p.row >= rows) {
+        throw new Error(`The ${what} row ${p.row} is not in order ${p.order} (${rows} rows)`);
+      }
+      lib._openmpt_module_set_position_order_row(modPtr, p.order, p.row);
+      return lib._openmpt_module_get_position_seconds(modPtr);
+    };
+    let startSeconds = request.startSeconds ?? 0;
+    let endSeconds = request.endSeconds ?? metadataDurationSeconds;
+    let explicitEnd = request.endSeconds !== undefined;
+    if (request.endPosition !== undefined) {
+      explicitEnd = true;
+      endSeconds =
+        request.endPosition === 'song-end' ? metadataDurationSeconds : seekToPosition(request.endPosition, 'end');
+    }
+    if (request.startPosition) {
+      startSeconds = seekToPosition(request.startPosition, 'start');
+    } else if (startSeconds > 0) {
       lib._openmpt_module_set_position_seconds(modPtr, startSeconds);
+      // libopenmpt lands on a row boundary, not on the requested second: measure the span from
+      // where it really is, or an explicit end would fall short by the difference.
+      startSeconds = lib._openmpt_module_get_position_seconds(modPtr);
+    } else if (request.endPosition !== undefined && request.endPosition !== 'song-end') {
+      lib._openmpt_module_set_position_seconds(modPtr, 0);
+    }
+    if (request.startPosition || request.endPosition !== undefined) {
+      if (!(endSeconds > startSeconds)) throw new Error('The export region is empty');
     }
 
     leftPtr = mallocOrThrow(lib, 4 * CHUNK_FRAMES, 'offline render buffer');
     rightPtr = mallocOrThrow(lib, 4 * CHUNK_FRAMES, 'offline render buffer');
 
-    const targetFrames = Math.ceil(Math.max(0, endSeconds - startSeconds) * sampleRate);
-    const explicitEnd = request.endSeconds !== undefined;
+    const targetFrames = framesForSpan(endSeconds - startSeconds, sampleRate);
     let framesRendered = 0;
     let done = false;
     const blockLeft = new Float32Array(OFFLINE_RENDER_MAX_BLOCK_FRAMES);

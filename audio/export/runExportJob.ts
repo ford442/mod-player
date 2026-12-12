@@ -5,12 +5,15 @@
  */
 import type { LibOpenMPT } from '../../types';
 import { openOfflineRender, type OfflineRenderSession } from '../../utils/offlineRender';
-import { WavStreamEncoder, type WavInfoTags } from '../../utils/wavEncoder';
+import { createFormatEncoder, type ExportTags } from './formatEncoders';
 import type { ExportJob, ExportJobResult } from './types';
+
+/** Past any real file: the encoders clamp a loop's end to the frames they were given. */
+const WHOLE_FILE_END = Number.MAX_SAFE_INTEGER;
 
 export interface RunExportJobOptions {
   fileData: Uint8Array;
-  tags?: WavInfoTags;
+  tags?: ExportTags;
   /** 0…1, called after each block. */
   onProgress?: (fraction: number) => void;
   /** Wall clock, for the job's elapsed time (performance.now by default). */
@@ -23,7 +26,12 @@ function openJobRender(lib: LibOpenMPT, job: ExportJob, fileData: Uint8Array): O
     loop: false,
     sampleRate: job.sampleRate,
     startSeconds: job.startSeconds,
-    ...(job.endSeconds !== undefined ? { endSeconds: job.endSeconds } : {}),
+    // A region is resolved by libopenmpt itself (exact row boundaries); seconds are the estimate.
+    ...(job.region
+      ? { startPosition: job.region.start, endPosition: job.region.end ?? ('song-end' as const) }
+      : job.endSeconds !== undefined
+        ? { endSeconds: job.endSeconds }
+        : {}),
     ...(job.muteMask ? { muteMask: job.muteMask } : {}),
   });
 }
@@ -38,17 +46,10 @@ export function runExportJob(lib: LibOpenMPT, job: ExportJob, options: RunExport
   const started = now();
   const session = openJobRender(lib, job, options.fileData);
   try {
-    const encoders = job.outputs.map((output) => {
-      switch (output.format.container) {
-        case 'wav':
-          return new WavStreamEncoder({
-            sampleRate: session.sampleRate,
-            format: output.format.sampleFormat,
-            dither: output.format.dither,
-            ...(options.tags ? { info: options.tags } : {}),
-          });
-      }
-    });
+    const loop = job.loopWholeFile ? { startFrame: 0, endFrame: WHOLE_FILE_END } : undefined;
+    const encoders = job.outputs.map((output) =>
+      createFormatEncoder(output.format, { sampleRate: session.sampleRate, tags: options.tags, loop }),
+    );
     const total = expectedFrames(session);
     for (let block = session.read(); block; block = session.read()) {
       for (const encoder of encoders) encoder.push(block.left, block.right, block.frames);
@@ -68,6 +69,8 @@ export function runExportJob(lib: LibOpenMPT, job: ExportJob, options: RunExport
       peak,
       metadataDurationSeconds: session.metadataDurationSeconds,
       renderedDurationSeconds: frameCount / session.sampleRate,
+      startSeconds: session.startSeconds,
+      endSeconds: session.endSeconds,
       elapsedMs: now() - started,
     };
   } finally {
@@ -83,6 +86,9 @@ export interface ExportJobPcm {
   frameCount: number;
   metadataDurationSeconds: number;
   renderedDurationSeconds: number;
+  /** The span the render covered (a region's positions, resolved). */
+  startSeconds: number;
+  endSeconds: number;
   elapsedMs: number;
 }
 
@@ -124,6 +130,8 @@ export function renderExportJobPcm(
       frameCount,
       metadataDurationSeconds: session.metadataDurationSeconds,
       renderedDurationSeconds: frameCount / session.sampleRate,
+      startSeconds: session.startSeconds,
+      endSeconds: session.endSeconds,
       elapsedMs: now() - started,
     };
   } finally {

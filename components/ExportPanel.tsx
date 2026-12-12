@@ -1,20 +1,72 @@
 import { useEffect, useMemo, useState } from 'react';
 import { cn } from '../utils/cn';
 import type { ExportStudioState } from '../hooks/useExportStudio';
+import { usePlayerEngine } from '../hooks/usePlayerEngine';
 import type { PerformanceCaptureState } from '../hooks/usePerformanceCapture';
 import type { PatternRendererBackend } from '../src/renderers/types';
 import { probeCanvasCaptureSupport } from '../utils/performanceCapture';
 import {
   EXPORT_SAMPLE_RATE,
   EXPORT_SAMPLE_RATE_OPTIONS,
-  WAV_SAMPLE_FORMAT_OPTIONS,
   type ExportSampleRate,
-  type WavSampleFormat,
 } from '../utils/wavEncoder';
 import { ExportPlanError, planExport } from '../audio/export/exportPlanner';
-import type { ExportModuleInfo, ExportStudioSettings, ExportTarget } from '../audio/export/types';
+import { formatOrderRow } from '../audio/export/regions';
+import type {
+  ExportFormatSpec,
+  ExportModuleInfo,
+  ExportRange,
+  ExportRegion,
+  ExportStudioSettings,
+  ExportTarget,
+} from '../audio/export/types';
 import { ZIP_MAX_BYTES } from '../audio/export/types';
 import { supportsDirectoryPicker } from '../audio/export/bundleSink';
+import type { SongStructure } from '../utils/songStructure';
+import type { LoopRegion } from '../utils/songStructureLoop';
+
+/** Output formats the panel offers; the `id` is what the checkboxes track. */
+const FORMAT_OPTIONS = [
+  { id: 'wav16', label: 'WAV 16-bit', spec: (dither: boolean): ExportFormatSpec => ({ container: 'wav', sampleFormat: 'pcm16', dither }) },
+  { id: 'wav24', label: 'WAV 24-bit', spec: (dither: boolean): ExportFormatSpec => ({ container: 'wav', sampleFormat: 'pcm24', dither }) },
+  { id: 'wav32f', label: 'WAV 32-bit float', spec: (): ExportFormatSpec => ({ container: 'wav', sampleFormat: 'float32', dither: false }) },
+  { id: 'flac16', label: 'FLAC 16-bit', spec: (dither: boolean): ExportFormatSpec => ({ container: 'flac', bitDepth: 16, dither }) },
+  { id: 'flac24', label: 'FLAC 24-bit', spec: (dither: boolean): ExportFormatSpec => ({ container: 'flac', bitDepth: 24, dither }) },
+] as const;
+type FormatId = (typeof FORMAT_OPTIONS)[number]['id'];
+
+type RangeChoice = 'full' | 'song-loop' | 'loop-region' | 'order-row';
+const RANGE_LABELS: Record<RangeChoice, string> = {
+  full: 'Whole song',
+  'song-loop': 'Song loop',
+  'loop-region': 'Loop A–B',
+  'order-row': 'Order / row',
+};
+
+/**
+ * The Song Map's A–B loop as a region: from row 0 of its first order to row 0 of the next order
+ * that plays after its last (the song's end when there is none).
+ */
+function loopRegionToRegion(structure: SongStructure | null, loop: LoopRegion | null, loopPoints: boolean): ExportRegion | null {
+  if (!structure || !loop) return null;
+  let next = loop.end + 1;
+  while (next < structure.orders.length) {
+    const o = structure.orders[next]!;
+    if (o.reachable && !o.isSkip && !o.isEnd) break;
+    next++;
+  }
+  return {
+    kind: 'loop-region',
+    start: { order: loop.start, row: 0 },
+    ...(next < structure.orders.length ? { end: { order: next, row: 0 } } : {}),
+    loopPoints,
+  };
+}
+
+function clampInt(value: string, min: number, max: number): number {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+}
 
 interface ExportPanelProps {
   isModuleLoaded: boolean;
@@ -48,10 +100,11 @@ function formatBytes(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} kB`;
 }
 
+/** A rough duration, `~`-prefixed unless it is already a bound (`<1 s`). */
 function formatDuration(seconds: number): string {
   if (seconds < 1) return '<1 s';
-  if (seconds < 90) return `${Math.round(seconds)} s`;
-  return `${Math.round(seconds / 60)} min`;
+  if (seconds < 90) return `~${Math.round(seconds)} s`;
+  return `~${Math.round(seconds / 60)} min`;
 }
 
 /** Remaining time from the progress so far (null until there is something to extrapolate). */
@@ -98,8 +151,18 @@ export function ExportPanel({
   const mutedCount = channelMuteMask.filter(Boolean).length;
   const [exportRate, setExportRate] = useState<ExportSampleRate>(EXPORT_SAMPLE_RATE);
   const [target, setTarget] = useState<ExportTarget>('mix');
-  const [sampleFormats, setSampleFormats] = useState<WavSampleFormat[]>(['pcm16']);
+  const [formatIds, setFormatIds] = useState<FormatId[]>(['wav16']);
   const [dither, setDither] = useState(true);
+  const [rangeChoice, setRangeChoice] = useState<RangeChoice>('full');
+  const [markLoop, setMarkLoop] = useState(true);
+  const [startOrder, setStartOrder] = useState(0);
+  const [startRow, setStartRow] = useState(0);
+  const [toSongEnd, setToSongEnd] = useState(true);
+  const [endOrder, setEndOrder] = useState(1);
+  const [endRow, setEndRow] = useState(0);
+  // The A–B loop the Song Map marks (engine state; the panel needs no playhead data).
+  const playerLoopRegion = usePlayerEngine((snap) => snap.loopRegion);
+  const songStructure = usePlayerEngine((snap) => snap.songStructure);
   const [includeMix, setIncludeMix] = useState(true);
   const [skipSilentStems, setSkipSilentStems] = useState(true);
   const [packaging, setPackaging] = useState<'zip' | 'folder'>('zip');
@@ -149,14 +212,49 @@ export function ExportPanel({
     return null;
   }, [isModuleLoaded, probed, probeKey, numChannels, moduleDurationSeconds]);
 
+  const orderCount = moduleInfo?.orders?.length ?? 0;
+  const rowsOf = (order: number) => moduleInfo?.orders?.[order]?.rows ?? 256;
+  const loopFromMap = useMemo(
+    () => loopRegionToRegion(songStructure, playerLoopRegion, markLoop),
+    [songStructure, playerLoopRegion, markLoop],
+  );
+
+  // A choice the current module (or the Song Map) can no longer offer falls back to the whole song.
+  const choice: RangeChoice =
+    (rangeChoice === 'song-loop' && !moduleInfo?.songLoop) ||
+    (rangeChoice === 'loop-region' && !loopFromMap) ||
+    (rangeChoice === 'order-row' && orderCount === 0)
+      ? 'full'
+      : rangeChoice;
+
+  const range: ExportRange = useMemo(() => {
+    switch (choice) {
+      case 'song-loop':
+        return moduleInfo?.songLoop
+          ? { kind: 'region', region: { kind: 'song-loop', start: moduleInfo.songLoop.start, loopPoints: markLoop } }
+          : { kind: 'full' };
+      case 'loop-region':
+        return loopFromMap ? { kind: 'region', region: loopFromMap } : { kind: 'full' };
+      case 'order-row':
+        return {
+          kind: 'region',
+          region: {
+            kind: 'order-row',
+            start: { order: startOrder, row: startRow },
+            ...(toSongEnd ? {} : { end: { order: endOrder, row: endRow } }),
+            loopPoints: markLoop,
+          },
+        };
+      default:
+        return { kind: 'full' };
+    }
+  }, [choice, moduleInfo, loopFromMap, markLoop, startOrder, startRow, toSongEnd, endOrder, endRow]);
+
   const settings: ExportStudioSettings | null = moduleInfo
     ? {
         target,
-        formats: WAV_SAMPLE_FORMAT_OPTIONS.filter((o) => sampleFormats.includes(o.format)).map((o) => ({
-          container: 'wav' as const,
-          sampleFormat: o.format,
-          dither,
-        })),
+        range,
+        formats: FORMAT_OPTIONS.filter((o) => formatIds.includes(o.id)).map((o) => o.spec(dither)),
         sampleRate: exportRate,
         module: moduleInfo,
         includeMix,
@@ -172,7 +270,7 @@ export function ExportPanel({
         plan: planExport(
           {
             target: settings.target,
-            range: { kind: 'full' },
+            range: settings.range,
             formats: settings.formats,
             sampleRate: settings.sampleRate,
             module: settings.module,
@@ -189,17 +287,21 @@ export function ExportPanel({
     }
     // settings is rebuilt every render; its inputs are the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, sampleFormats, dither, exportRate, moduleInfo, includeMix, moduleFileName, channelMuteMask]);
+  }, [target, formatIds, dither, exportRate, range, moduleInfo, includeMix, moduleFileName, channelMuteMask]);
 
   const { plan } = planned;
-  const tooBigForZip = plan !== null && plan.bundle && settings?.packaging === 'zip' && plan.estimatedBytes >= ZIP_MAX_BYTES;
+  // FLAC's size is an estimate; the zip guard uses what it can at most be (a zip has no ZIP64 fallback).
+  const tooBigForZip = plan !== null && plan.bundle && settings?.packaging === 'zip' && plan.maxBytes >= ZIP_MAX_BYTES;
+  const usesFlac = formatIds.some((id) => id.startsWith('flac'));
+  const rangeIsRegion = choice !== 'full';
+  const hasIntegerFormat = formatIds.some((id) => id !== 'wav32f');
+  const songLoopAvailable = Boolean(moduleInfo?.songLoop);
+  const loopRegionAvailable = loopFromMap !== null;
   const canExport = isModuleLoaded && !isExporting && !isRecording && settings !== null && plan !== null && !tooBigForZip;
   const eta = etaSeconds(offlineExport, now);
 
-  const toggleFormat = (format: WavSampleFormat) => {
-    setSampleFormats((prev) =>
-      prev.includes(format) ? prev.filter((f) => f !== format) : [...prev, format],
-    );
+  const toggleFormat = (id: FormatId) => {
+    setFormatIds((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
   };
 
   const mutedText = isDarkMode ? 'text-gray-400' : 'text-gray-600';
@@ -270,15 +372,15 @@ export function ExportPanel({
         <fieldset className="space-y-1">
           <legend className={cn('text-xs font-medium', labelText)}>Formats</legend>
           <div className="flex flex-wrap gap-x-3 gap-y-1">
-            {WAV_SAMPLE_FORMAT_OPTIONS.map(({ format, label }) => (
-              <label key={format} className={cn('flex items-center gap-1 text-xs', labelText)}>
+            {FORMAT_OPTIONS.map(({ id, label }) => (
+              <label key={id} className={cn('flex items-center gap-1 text-xs', labelText)}>
                 <input
                   type="checkbox"
-                  checked={sampleFormats.includes(format)}
+                  checked={formatIds.includes(id)}
                   disabled={isExporting}
-                  onChange={() => toggleFormat(format)}
+                  onChange={() => toggleFormat(id)}
                 />
-                WAV {label}
+                {label}
               </label>
             ))}
           </div>
@@ -286,11 +388,146 @@ export function ExportPanel({
             <input
               type="checkbox"
               checked={dither}
-              disabled={isExporting || !sampleFormats.some((f) => f !== 'float32')}
+              disabled={isExporting || !hasIntegerFormat}
               onChange={(e) => setDither(e.target.checked)}
             />
             TPDF dither (16 / 24-bit)
           </label>
+          {usesFlac && (
+            <p className={cn('text-[11px]', mutedText)}>
+              FLAC is lossless: it decodes to the same samples as the WAV of the same depth, in roughly half the
+              space. Title, artist and encoder go in as Vorbis comments.
+            </p>
+          )}
+        </fieldset>
+
+        <fieldset className="space-y-1">
+          <legend className={cn('text-xs font-medium', labelText)}>Range</legend>
+          <div className="flex gap-1" role="radiogroup" aria-label="Export range">
+            {(Object.keys(RANGE_LABELS) as RangeChoice[]).map((option) => {
+              const disabled =
+                isExporting ||
+                (option === 'song-loop' && !songLoopAvailable) ||
+                (option === 'loop-region' && !loopRegionAvailable) ||
+                (option === 'order-row' && orderCount === 0);
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={choice === option}
+                  disabled={disabled}
+                  title={
+                    option === 'loop-region' && !loopRegionAvailable
+                      ? 'Mark a loop in the Song Map first (Shift+click an order)'
+                      : option === 'song-loop'
+                        ? 'From where the song loops back to (its restart position, or the start) to its end'
+                        : undefined
+                  }
+                  onClick={() => setRangeChoice(option)}
+                  className={segment(choice === option)}
+                >
+                  {RANGE_LABELS[option]}
+                </button>
+              );
+            })}
+          </div>
+          {choice === 'order-row' && (
+            <div className={cn('space-y-1 text-xs', labelText)}>
+              <div className="flex items-center gap-2">
+                <span className="w-10">From</span>
+                <label className="flex items-center gap-1">
+                  order
+                  <input
+                    type="number"
+                    min={0}
+                    max={Math.max(0, orderCount - 1)}
+                    value={startOrder}
+                    disabled={isExporting}
+                    aria-label="Start order"
+                    onChange={(e) => {
+                      const o = clampInt(e.target.value, 0, Math.max(0, orderCount - 1));
+                      setStartOrder(o);
+                      setStartRow((r) => Math.min(r, rowsOf(o) - 1));
+                    }}
+                    className={cn(selectClass, 'w-16')}
+                  />
+                </label>
+                <label className="flex items-center gap-1">
+                  row
+                  <input
+                    type="number"
+                    min={0}
+                    max={rowsOf(startOrder) - 1}
+                    value={startRow}
+                    disabled={isExporting}
+                    aria-label="Start row"
+                    onChange={(e) => setStartRow(clampInt(e.target.value, 0, rowsOf(startOrder) - 1))}
+                    className={cn(selectClass, 'w-16')}
+                  />
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-10">To</span>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={toSongEnd}
+                    disabled={isExporting}
+                    onChange={(e) => setToSongEnd(e.target.checked)}
+                  />
+                  end of song
+                </label>
+                {!toSongEnd && (
+                  <>
+                    <label className="flex items-center gap-1">
+                      order
+                      <input
+                        type="number"
+                        min={0}
+                        max={Math.max(0, orderCount - 1)}
+                        value={endOrder}
+                        disabled={isExporting}
+                        aria-label="End order"
+                        onChange={(e) => {
+                          const o = clampInt(e.target.value, 0, Math.max(0, orderCount - 1));
+                          setEndOrder(o);
+                          setEndRow((r) => Math.min(r, rowsOf(o) - 1));
+                        }}
+                        className={cn(selectClass, 'w-16')}
+                      />
+                    </label>
+                    <label className="flex items-center gap-1">
+                      row
+                      <input
+                        type="number"
+                        min={0}
+                        max={rowsOf(endOrder) - 1}
+                        value={endRow}
+                        disabled={isExporting}
+                        aria-label="End row"
+                        onChange={(e) => setEndRow(clampInt(e.target.value, 0, rowsOf(endOrder) - 1))}
+                        className={cn(selectClass, 'w-16')}
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+              <p className={cn('text-[11px]', mutedText)}>The end is exclusive: the render stops where that row would start.</p>
+            </div>
+          )}
+          {rangeIsRegion && (
+            <>
+              <label className={cn('flex items-center gap-1 text-xs', labelText)}>
+                <input type="checkbox" checked={markLoop} disabled={isExporting} onChange={(e) => setMarkLoop(e.target.checked)} />
+                Mark the region as a loop (WAV <code>smpl</code> chunk; FLAC loop tags)
+              </label>
+              <p className={cn('text-[11px]', mutedText)}>
+                The render starts on the exact row and ends on the exact last frame. Notes still ringing at the start are
+                not carried in, so a loop with long tails may click at its seam.
+              </p>
+            </>
+          )}
         </fieldset>
 
         <label className={cn('flex items-center justify-between gap-2 text-xs', labelText)}>
@@ -347,9 +584,15 @@ export function ExportPanel({
               : planned.error
                 ? planned.error
                 : plan
-                  ? `${plan.jobs.reduce((n, j) => n + j.outputs.length, 0)} file(s) · ~${formatBytes(plan.estimatedBytes)} · ~${formatDuration(plan.estimatedSeconds)} on ${plan.workers} worker${plan.workers === 1 ? '' : 's'}`
+                  ? `${plan.jobs.reduce((n, j) => n + j.outputs.length, 0)} file(s) · ~${formatBytes(plan.estimatedBytes)}${usesFlac ? ' (FLAC varies with the music)' : ''} · ${formatDuration(plan.estimatedSeconds)} on ${plan.workers} worker${plan.workers === 1 ? '' : 's'}`
                   : ''}
         </p>
+        {plan && rangeIsRegion && plan.jobs[0] && (
+          <p className={cn('text-[11px] font-mono', mutedText)} data-testid="export-region">
+            {plan.jobs[0].region ? `${formatOrderRow(plan.jobs[0].region.start)} → ${plan.jobs[0].region.end ? formatOrderRow(plan.jobs[0].region.end) : 'end of song'} · ` : ''}
+            ~{formatTime(plan.jobs[0].startSeconds)}–{formatTime(plan.jobs[0].endSeconds ?? moduleDurationSeconds)} · {(plan.framesPerJob / settings!.sampleRate).toFixed(2)} s
+          </p>
+        )}
         {tooBigForZip && (
           <p className="text-xs text-amber-400 font-mono">
             Over 4 GB: too big for one zip{canPickFolder ? ' — save as files in a folder' : ' — pick fewer formats or a lower rate'}.
@@ -397,7 +640,7 @@ export function ExportPanel({
             )}
           >
             {offlineExport.message}
-            {eta !== null && ` · ~${formatDuration(eta)} left`}
+            {eta !== null && ` · ${formatDuration(eta)} left`}
           </p>
         )}
         {offlineExport.jobs.length > 1 && (

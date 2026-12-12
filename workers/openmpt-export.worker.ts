@@ -1,9 +1,10 @@
+import { probeExportRegions } from '../audio/export/probeRegions';
 import { renderExportJobPcm, runExportJob, type ExportJobPcm } from '../audio/export/runExportJob';
 import type { ExportJob, ExportJobResult, ExportModuleInfo } from '../audio/export/types';
 import { probeExportModule } from '../utils/exportModuleProbe';
 import type { LibOpenMPT } from '../types';
 import { loadLibOpenMPTInWorker } from '../utils/libopenmptWorkerLoad';
-import type { WavInfoTags } from '../utils/wavEncoder';
+import type { ExportTags } from '../audio/export/formatEncoders';
 
 /** The one error shape every request can answer with. */
 export interface ExportWorkerError {
@@ -29,7 +30,7 @@ export interface ExportWorkerJobRequest {
   type: 'render-job';
   job: ExportJob;
   fileData: Uint8Array;
-  tags?: WavInfoTags;
+  tags?: ExportTags;
 }
 
 export interface ExportWorkerJobProgress {
@@ -78,7 +79,15 @@ function getLib(): Promise<LibOpenMPT> {
 
 async function handleProbe(message: ExportWorkerProbeRequest): Promise<void> {
   const lib = await getLib();
-  const response: ExportWorkerProbeResult = { type: 'probe-result', info: probeExportModule(lib, message.fileData) };
+  const info = probeExportModule(lib, message.fileData);
+  // The region picker's order list + loop point: an extra, so a module the walk cannot read still exports.
+  let regions: ReturnType<typeof probeExportRegions> = {};
+  try {
+    regions = probeExportRegions(lib, message.fileData);
+  } catch {
+    regions = {};
+  }
+  const response: ExportWorkerProbeResult = { type: 'probe-result', info: { ...info, ...regions } };
   self.postMessage(response);
 }
 

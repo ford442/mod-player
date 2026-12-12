@@ -4,6 +4,7 @@
  * dates, so a re-export writes the same README.
  */
 import { INTERPOLATION_SINC_LP } from '../../utils/openmptRenderParams';
+import { describeRegion } from './regions';
 import type { ExportFormatSpec, ExportJob, ExportPlan, ExportRequest } from './types';
 
 export interface ReadmeJobSummary {
@@ -13,6 +14,8 @@ export interface ReadmeJobSummary {
   peak: number;
   frameCount: number;
   skippedSilent: boolean;
+  /** The span the render covered, as libopenmpt resolved it (a region's positions). */
+  span?: { startSeconds: number; endSeconds: number };
 }
 
 export interface ReadmeInput {
@@ -29,6 +32,9 @@ export interface ReadmeInput {
 }
 
 export function describeFormat(format: ExportFormatSpec): string {
+  if (format.container === 'flac') {
+    return `FLAC ${format.bitDepth}-bit lossless${format.dither ? ', TPDF dither' : ', no dither'}`;
+  }
   switch (format.sampleFormat) {
     case 'pcm16':
       return `WAV 16-bit PCM${format.dither ? ', TPDF dither' : ', no dither'}`;
@@ -74,15 +80,30 @@ export function buildBundleReadme(input: ReadmeInput): string {
   lines.push('Vol. ramping:  libopenmpt default');
   lines.push('Repeat:        song plays once (repeat count 0)');
   const first = plan.jobs[0];
-  if (request.range.kind === 'full' || !first) {
+  const region = first?.region;
+  // What libopenmpt resolved (identical for every job of the plan), else the plan's own estimate.
+  const resolved = input.jobs.find((j) => j.span)?.span;
+  const span = (job: ExportJob) =>
+    resolved ?? { startSeconds: job.startSeconds, endSeconds: job.endSeconds ?? mod.durationSeconds };
+  if (region && first) {
+    const s = span(first);
+    lines.push(`Region:        ${describeRegion(region)}`);
+    lines.push(`               ${formatSeconds(s.startSeconds)} – ${formatSeconds(s.endSeconds)} on the song's clock`);
+    lines.push(
+      first.loopWholeFile
+        ? 'Loop points:   the whole file is marked as one forward loop (WAV smpl chunk; FLAC riff/smpl block + LOOPSTART / LOOPLENGTH tags)'
+        : 'Loop points:   none',
+    );
+    lines.push('               Notes still ringing at the region start are not carried in: the loop is the region as rendered, it does not wrap its own tail');
+  } else if (request.range.kind === 'full' || !first) {
     lines.push('Range:         whole song');
   } else {
-    lines.push(
-      `Range:         ${formatSeconds(first.startSeconds)} – ${formatSeconds(first.endSeconds ?? mod.durationSeconds)}`,
-    );
+    const s = span(first);
+    lines.push(`Range:         ${formatSeconds(s.startSeconds)} – ${formatSeconds(s.endSeconds)}`);
+    if (first.loopWholeFile) lines.push('Loop points:   the whole file is marked as one forward loop');
   }
   lines.push(`Formats:       ${request.formats.map(describeFormat).join('; ')}`);
-  if (request.formats.some((f) => f.sampleFormat !== 'float32' && f.dither)) {
+  if (request.formats.some((f) => (f.container === 'flac' || f.sampleFormat !== 'float32') && f.dither)) {
     lines.push('Dither:        TPDF ±1 LSB, fixed seed (re-exports are bit-identical); exact silence is left undithered');
   }
   const muted = (request.muteMask ?? []).flatMap((m, i) => (m ? [i + 1] : []));
