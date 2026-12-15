@@ -5,14 +5,14 @@ import type { RemoteSong, SongSaveRequest } from '../utils/storageApi';
 import type { LibraryEntry } from '../types/localLibrary';
 import type { PatternEditField } from '../utils/patternEdit';
 import type { useMidiControls } from '../hooks/useMidiControls';
-import type { OfflineExportState } from '../hooks/useOfflineExport';
+import type { ExportStudioState } from '../hooks/useExportStudio';
+import type { ExportModuleInfo, ExportStudioSettings } from '../audio/export/types';
 import type { PerformanceCaptureState } from '../hooks/usePerformanceCapture';
 import type { usePlaylist } from '../hooks/usePlaylist';
 import type { useLocalLibrary } from '../hooks/useLocalLibrary';
 import type { useLibrary, useSaveSong, useSyncLibrary } from '../hooks/useLibrary';
 import type { useRateShader } from '../hooks/useRateShader';
 import type { usePatternEdit } from '../hooks/usePatternEdit';
-import type { ExportSampleRate } from '../utils/wavEncoder';
 
 type Playlist = ReturnType<typeof usePlaylist>;
 type LocalLibrary = ReturnType<typeof useLocalLibrary>;
@@ -65,10 +65,12 @@ export interface UsePlayerFeaturesValueParams {
   handleSequencerCellEdit: (row: number, channel: number) => void;
   handleExportPatternDump: () => void;
   midiControls: MidiControls;
-  handleExportWav: (sampleRate: ExportSampleRate) => void;
+  handleExport: (settings: ExportStudioSettings) => Promise<void>;
+  cancelExport: () => void;
+  handleProbeExportModule: () => Promise<ExportModuleInfo | null>;
   handleStartCapture: () => void;
   stopCapture: () => void;
-  offlineExportState: OfflineExportState;
+  offlineExportState: ExportStudioState;
   isExporting: boolean;
   captureState: PerformanceCaptureState;
   isRecording: boolean;
@@ -126,7 +128,9 @@ export function usePlayerFeaturesValue(params: UsePlayerFeaturesValueParams): Pl
       onPatternCellClear: (row: number, channel: number) => p().handlePatternCellClear(row, channel),
       onSequencerCellEdit: (row: number, channel: number) => p().handleSequencerCellEdit(row, channel),
       onExportPatternDump: () => p().handleExportPatternDump(),
-      onExportWav: (sampleRate: ExportSampleRate) => p().handleExportWav(sampleRate),
+      onExport: (settings: ExportStudioSettings) => { void p().handleExport(settings); },
+      onCancelExport: () => p().cancelExport(),
+      onProbeExportModule: () => p().handleProbeExportModule(),
       onStartCapture: () => p().handleStartCapture(),
       onStopCapture: () => p().stopCapture(),
       getRendererBackend: () => window.currentPatternRenderer?.backend ?? null,

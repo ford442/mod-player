@@ -19,6 +19,8 @@ const LAZY = 'App3DView-DDDD.js';
 const FX = 'fxRackController-EEEE.js';
 const WEBGL2 = 'WebGL2PatternRenderer-FFFF.js';
 const MIDI = 'midiOutController-GGGG.js';
+const EXPORT_RUNNER = 'exportStudioRunner-IIII.js';
+const ZIP = 'fflate-JJJJ.js';
 /** The off-screen panels (components/LazyPanels.tsx) the budget script requires as lazy chunks. */
 const PANELS = ['PatternEditor', 'LibraryPanel', 'LibraryBrowser', 'InstrumentPanel', 'InstrumentInspector', 'ExportPanel', 'HardwareMovingHead'];
 const panelChunk = (name: string) => `${name}-HHHH.js`;
@@ -60,10 +62,12 @@ interface Fixture {
 function makeDist({ preloads = [], chunks = {}, irs = true, fallbackIrs = true }: Fixture = {}): string {
   const dir = mkdtempSync(join(tmp, 'dist-'));
   const defaults: Record<string, string> = {
-    [ENTRY]: `import{r as e}from"./${VENDOR}";const L=()=>import("./${LAZY}");const F=()=>import("./${FX}");const W=()=>import("./${WEBGL2}");const M=()=>import("./${MIDI}");${PANELS.map((n, i) => `const P${i}=()=>import("./${panelChunk(n)}");`).join('')}export{L as lazy3d,F as fx,W as gl,M as midi};`,
+    [ENTRY]: `import{r as e}from"./${VENDOR}";const L=()=>import("./${LAZY}");const F=()=>import("./${FX}");const W=()=>import("./${WEBGL2}");const M=()=>import("./${MIDI}");const X=()=>import("./${EXPORT_RUNNER}");${PANELS.map((n, i) => `const P${i}=()=>import("./${panelChunk(n)}");`).join('')}export{L as lazy3d,F as fx,W as gl,M as midi};`,
     [FX]: `import{r as e}from"./${VENDOR}";export const g=c=>c.createConvolver();`,
     [WEBGL2]: `import{r as e}from"./${VENDOR}";export class R{};`,
     [MIDI]: `import{r as e}from"./${VENDOR}";export const getMidiOutController=()=>1;`,
+    [EXPORT_RUNNER]: `const z=()=>import("./${ZIP}");export const runExportStudio=z;`,
+    [ZIP]: 'export const Zip=1;',
     ...Object.fromEntries(PANELS.map((n) => [panelChunk(n), `import{r as e}from"./${VENDOR}";export const P=1;`])),
     [VENDOR]: 'export const r=1;',
     [THREE]: `import{r as e}from"./${VENDOR}";export const T=2;`,
@@ -197,6 +201,19 @@ describe('verify-bundle-budget: three.js must stay off the initial load', () => 
     );
     expect(eager.status).toBe(1);
     expect(eager.out).toContain('MIDI out is not lazy');
+  });
+
+  it('fails when the Export Studio runner or its zip chunk is missing, or loaded eagerly (#551)', () => {
+    for (const chunk of [EXPORT_RUNNER, ZIP]) {
+      const missing = run(makeDist({ chunks: { [chunk]: null } }));
+      expect(missing.status, chunk).toBe(1);
+      expect(missing.out).toContain(`no ${chunk.split('-')[0]}-*.js lazy chunk found`);
+    }
+    const eagerZip = run(
+      makeDist({ chunks: { [ENTRY]: `import{r as e}from"./${VENDOR}";import{Zip as z}from"./${ZIP}";const X=()=>import("./${EXPORT_RUNNER}");export{z,X};` } }),
+    );
+    expect(eagerZip.status).toBe(1);
+    expect(eagerZip.out).toContain('the Export Studio is not lazy');
   });
 
   it('fails when an off-screen panel is missing as a chunk, or imported eagerly (#564)', () => {

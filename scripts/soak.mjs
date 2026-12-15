@@ -211,6 +211,7 @@ async function main() {
   console.log(`  ${SWITCHES} switches; GPU errors ${final.gpuErrors}; still playing: ${final.playing}; underruns by phase ${JSON.stringify(phaseUnderruns)}`);
 
   const soak = await evaluate(page, () => ({ longTasks: window.__soak.longTasks, errors: window.__soak.errors, gpuErrors: window.__soak.gpuErrors }));
+  await page.screenshot({ path: join(OUTPUT_DIR, 'app-after-soak.png') }).catch(() => {}); // the app as the soak leaves it
   await close();
   if (server) await server.close();
 

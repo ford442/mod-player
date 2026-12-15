@@ -40,7 +40,7 @@ export const MidiOutPanel: React.FC<MidiOutPanelProps> = ({ isDarkMode }) => {
             type="button"
             disabled={midi.access === 'requesting'}
             onClick={() => { void controller.enableAccess(); }}
-            className="px-3 py-1.5 rounded border transition-colors bg-cyan-900/40 text-cyan-200 border-cyan-600 hover:bg-cyan-800/50 disabled:opacity-60 disabled:cursor-wait"
+            className="px-3 py-1.5 rounded border transition-colors bg-[var(--panel-inset)] text-[var(--text-accent)] border-[var(--text-accent)] hover:bg-[var(--panel-raised)] disabled:opacity-60 disabled:cursor-wait"
           >
             Enable MIDI out
           </button>

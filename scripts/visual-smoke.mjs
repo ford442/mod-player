@@ -19,6 +19,10 @@
  *   WEBGPU_TIMEOUT   ms for webgpu attempts (default 12000)
  *   FAIL_ON_WARN     1 to treat buffer warnings as hard fail
  *   SKIP_COVERAGE    1 to disable structural coverage assertions
+ *
+ * SMOKE_PROFILE=audit runs the release visual audit instead of the shader matrix (docs/VISUAL_SMOKE.md,
+ * "Release visual audit"): v0.55 cap readback, shader inventory under both profiles, and the viewport matrix.
+ * It needs a headed Chromium, so run it under Xvfb:  xvfb-run -a npm run smoke:visual:audit
  */
 import { mkdirSync, writeFileSync, existsSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,6 +39,7 @@ import {
   CONSOLE_FAIL_PATTERNS,
   CONSOLE_WARN_PATTERNS,
   coverageConfigForShader,
+  parseProfile,
 } from './lib/visual-smoke-config.mjs';
 import {
   computeBrowserCoverage,
@@ -468,7 +473,19 @@ function generateMarkdown(report) {
   return lines.join('\n');
 }
 
+async function runAuditProfile() {
+  const { runReleaseAudit } = await import('./lib/visual-audit-run.mjs');
+  const appBase = await detectAppBase(BASE_URL);
+  await assertCrossOriginIsolation(`${BASE_URL}${appBase}`);
+  const { failures } = await runReleaseAudit({ baseUrl: BASE_URL, appBase, repoRoot: process.cwd() });
+  if (failures.length > 0) process.exit(1);
+}
+
 async function main() {
+  if (parseProfile() === 'audit') {
+    await runAuditProfile();
+    return;
+  }
   const appBase = await detectAppBase(BASE_URL);
   const appRoot = `${BASE_URL}${appBase}`;
   const { profile, scenarios, shaders, renderers, liteModes, modules } = buildScenarioMatrix(appRoot);

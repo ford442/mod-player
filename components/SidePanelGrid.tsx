@@ -81,7 +81,9 @@ export function SidePanelGrid() {
   const { toggleChannelMute: onToggleChannelMute } = usePlayerActions();
   const {
     midiControls,
-    onExportWav,
+    onExport,
+    onCancelExport,
+    onProbeExportModule,
     onStartCapture,
     onStopCapture,
     offlineExportState,
@@ -142,7 +144,9 @@ export function SidePanelGrid() {
               numChannels={numChannels}
               channelMuteMask={channelMuteMask}
               onToggleChannelMute={onToggleChannelMute}
-              onExportWav={onExportWav}
+              onExport={onExport}
+              onCancelExport={onCancelExport}
+              onProbeExportModule={onProbeExportModule}
               onStartCapture={onStartCapture}
               onStopCapture={onStopCapture}
               offlineExport={offlineExportState}

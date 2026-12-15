@@ -287,6 +287,9 @@ jobs:
         # plus the character worklet's CPU share (< 5 % of one core at 48 kHz).
         run: BASE_URL=http://127.0.0.1:4173 OUTPUT_DIR=./artifacts/fx-smoke npm run smoke:fx:ci
 
+      - name: Export Studio smoke (#551 — stems zip nulls against the mix, save-picker stream, cancel, memory)
+        run: BASE_URL=http://127.0.0.1:4173 OUTPUT_DIR=./artifacts/export-smoke npm run smoke:export
+
       - name: Upload audio smoke artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -295,6 +298,7 @@ jobs:
           path: |
             artifacts/audio-smoke/
             artifacts/fx-smoke/
+            artifacts/export-smoke/
           retention-days: 5
 
       - name: Stop preview server

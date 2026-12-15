@@ -112,6 +112,8 @@ export interface LibOpenMPT {
   _openmpt_module_get_instrument_name: (modPtr: number, index: number) => number;
   _openmpt_module_get_num_samples: (modPtr: number) => number;
   _openmpt_module_get_sample_name: (modPtr: number, index: number) => number;
+  /** Channel names (Export Studio stem names, #551). */
+  _openmpt_module_get_channel_name?: (modPtr: number, index: number) => number;
   _openmpt_module_set_position_order_row: (
     modPtr: number,
     order: number,

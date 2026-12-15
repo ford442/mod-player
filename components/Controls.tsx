@@ -104,12 +104,12 @@ export const Controls: React.FC<ControlsProps> = ({
 
   return (
     <section className="bg-gray-800 p-4 rounded-lg shadow-lg flex flex-wrap gap-4 items-center">
-      <div className="flex items-center gap-2">
-        <UploadIcon className="w-5 h-5 text-gray-400" />
+      <div className="flex min-w-0 max-w-full items-center gap-2">
+        <UploadIcon className="w-5 h-5 shrink-0 text-gray-400" />
         <input
           type="file"
           id="file-input"
-          className="text-sm text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
+          className="min-w-0 flex-1 text-sm text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
           disabled={!isReady}
           onChange={handleFileChange}
           accept={MODULE_FILE_ACCEPT}
@@ -117,12 +117,12 @@ export const Controls: React.FC<ControlsProps> = ({
       </div>
 
       {!minimalSurface && (
-      <div className="flex items-center gap-2">
-        <UploadIcon className="w-5 h-5 text-gray-400" />
+      <div className="flex min-w-0 max-w-full items-center gap-2">
+        <UploadIcon className="w-5 h-5 shrink-0 text-gray-400" />
         <input
           type="file"
           id="media-input"
-          className="text-sm text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100"
+          className="min-w-0 flex-1 text-sm text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100"
           onChange={handleMediaFile}
           accept=".png,.jpg,.jpeg,.gif,.mp4"
         />
@@ -159,7 +159,7 @@ export const Controls: React.FC<ControlsProps> = ({
 
       {/* Playback Controls */}
       <div
-        className="flex items-center gap-2"
+        className="flex flex-wrap items-center gap-2"
         data-transport-state={isPlaying ? 'playing' : isPaused ? 'paused' : 'stopped'}
       >
         <button

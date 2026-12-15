@@ -85,6 +85,7 @@ export const REQUIRED_C_EXPORTS = Object.freeze([
   '_openmpt_module_ext_get_interface',
   '_openmpt_module_ext_get_module',
   '_openmpt_module_ctl_set_text',
+  '_openmpt_module_get_channel_name',
   '_openmpt_module_get_current_channel_vu_mono',
   '_openmpt_module_get_current_estimated_bpm',
   '_openmpt_module_get_current_order',

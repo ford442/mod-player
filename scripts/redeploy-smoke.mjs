@@ -51,7 +51,7 @@ function trace(page, label) {
   page.on('response', (res) => {
     entries.push({ label, url: res.url(), status: res.status(), fromServiceWorker: res.fromServiceWorker() });
   });
-  page.on('requestfailed', (req) => entries.push({ label, url: req.url(), status: 0, failure: req.failure()?.errorText }));
+  page.on('requestfailed', (req) => entries.push({ label, url: req.url(), status: 0, method: req.method(), failure: req.failure()?.errorText }));
   return entries;
 }
 
@@ -205,18 +205,28 @@ async function main() {
     const second = await returning.context.newPage();
     watchErrors(second);
     const secondTrace = trace(second, 'returning');
+    if (process.env.REDEPLOY_CPU_THROTTLE) {
+      // Slow-runner timing on a fast machine (#564: CI's returning-browser visit saw aborted boot probes).
+      const cdp = await returning.context.newCDPSession(second);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.REDEPLOY_CPU_THROTTLE) });
+    }
     await bootApp(second, url);
     const idB2 = await identity(second);
     check('returning: a plain navigation lands on commit B', idB2.meta === versionB.sha && idB2.liveSha === versionB.sha, idB2.meta?.slice(0, 12));
     check('returning: B\'s entry chunk and B\'s shaders', idB2.entry !== idA2.entry && idB2.shaderVersion !== idA2.shaderVersion && idB2.shaderHasMarker, `${idA2.shaderVersion} → ${idB2.shaderVersion}`);
-    const bad = secondTrace.filter((e) => e.status === 404 || e.status === 0);
-    // Say what failed and whether the same URL was then served: a request the page abandons and repeats is a
-    // different story from one that never arrived. (An aborted worker/worklet script on a slow runner, #564.)
+    // A HEAD pre-flight the page sends at boot (the worklet file, the parser worker) can be aborted while the new
+    // service worker takes over, on a slow runner (#564: CI saw both, never reproduced on a fast machine at up to 20x
+    // CPU throttle). That says nothing about a missing file, and the app retries it (audio/engine/workletUrls.ts,
+    // tests/unit/workletProbe.test.ts) — so it is tolerated here, but named, never hidden. Any other failure, any
+    // non-HEAD abort and any 404 still fails.
+    const isAbortedProbe = (e) => e.status === 0 && e.method === 'HEAD' && /ERR_ABORTED/.test(e.failure ?? '');
     const describe = (e, at) => {
       const later = secondTrace.slice(at + 1).some((o) => o.url === e.url && o.status >= 200 && o.status < 400);
-      return `${e.status} ${e.url.split('/').slice(-2).join('/')}${e.failure ? ` (${e.failure})` : ''}${later ? ' — served later' : ' — never served'}`;
+      return `${e.status} ${e.method ? `${e.method} ` : ''}${e.url.split('/').slice(-2).join('/')}${e.failure ? ` (${e.failure})` : ''}${later ? ' — served later' : ' — never served'}`;
     };
-    check('returning: no 404s and no failed requests', bad.length === 0, secondTrace.flatMap((e, at) => (e.status === 404 || e.status === 0 ? [describe(e, at)] : [])).join(', '));
+    const failures = secondTrace.flatMap((e, at) => ((e.status === 404 || e.status === 0) && !isAbortedProbe(e) ? [describe(e, at)] : []));
+    const tolerated = secondTrace.flatMap((e, at) => (isAbortedProbe(e) ? [describe(e, at)] : []));
+    check('returning: no 404s and no failed requests', failures.length === 0, [...failures, ...(tolerated.length ? [`tolerated aborted pre-flight HEAD probes: ${tolerated.join('; ')}`] : [])].join(', '));
     const aNames = [...next.renamed.keys()];
     const stale = secondTrace.filter((e) => aNames.some((n) => e.url.endsWith(`/${n}`)));
     check('returning: nothing asked for A\'s hashed files', stale.length === 0, stale.map((e) => e.url.split('/').pop()).join(', '));

@@ -40,7 +40,7 @@ export const FxRackPanel: React.FC = () => {
           className={cn(
             'px-3 py-1 rounded border font-mono text-[11px] uppercase tracking-wider',
             effective.enabled
-              ? 'bg-cyan-900/40 text-cyan-200 border-cyan-600'
+              ? 'bg-[var(--panel-inset)] text-[var(--text-accent)] border-[var(--text-accent)]'
               : 'text-[var(--text-secondary)] border-[var(--edge-highlight)]',
           )}
         >

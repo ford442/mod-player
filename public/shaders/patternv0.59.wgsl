@@ -196,7 +196,11 @@ struct ChannelState { volume: f32, pan: f32, freq: f32, trigger: u32, noteAge: f
 @group(0) @binding(3) var<storage, read> channels: array<ChannelState>;
 @group(0) @binding(4) var buttonsSampler: sampler;
 @group(0) @binding(5) var buttonsTexture: texture_2d<f32>;
-@group(0) @binding(7) var instrumentPalette: texture_1d<f32>;
+// texture_2d, not texture_1d: the host's binding-7 layout entry has no viewDimension (so '2d')
+// and the instrument palette is a 2D N x 1 texture. A texture_1d declaration fails
+// pipeline creation ("binding dimension doesn't match the layout"), which left this
+// shader blank in the app (found by the release visual audit, #559).
+@group(0) @binding(7) var instrumentPalette: texture_2d<f32>;
 
 struct VertexOut {
   @builtin(position) position: vec4<f32>,
@@ -612,7 +616,7 @@ fn fs(in: VertexOut) -> @location(0) vec4<f32> {
       var instBright = 1.0;
       if (uniforms.paletteMode == 1u) {
         let idx = inst % 64u;
-        baseColor = textureLoad(instrumentPalette, i32(idx), 0).rgb;
+        baseColor = textureLoad(instrumentPalette, vec2<i32>(i32(idx), 0), 0).rgb;
       } else {
         let pitchHue = pitchHueForPalette(note, uniforms.colorPalette);
         baseColor = selectPalette(uniforms.colorPalette, pitchHue);

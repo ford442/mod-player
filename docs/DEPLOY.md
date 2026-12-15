@@ -277,7 +277,8 @@ npm run check:cache-headers -- https://test.1ink.us/xm-player/   # headers match
 BASE_URL=https://test.1ink.us/xm-player/ npm run soak            # fps / long tasks / underruns / heap — see docs/SOAK.md
 ```
 
-and, around a deploy, the same redeploy scenario against the real host: `npm run check:redeploy-live -- <url>` opens a tab it
+`npm run check:network-evidence -- <url>` records the Network-panel view of a cold first visit and a plain reload (status, `Cache-Control`,
+encoding, transferred bytes, where each response came from) as JSON and PNG. And, around a deploy, the same redeploy scenario against the real host: `npm run check:redeploy-live -- <url>` opens a tab it
 leaves running and a browser that visits once, prints READY, waits for `version.json` to change (run `npm run deploy` then),
 and checks that the open tab shows the update banner and a plain Reload lands on the new commit, and that the returning
 browser's next plain navigation does too — no failed requests, `index.html` revalidated.
@@ -299,9 +300,13 @@ the three as the `resilience-smoke` job.
 
 ## Same-size files and the two-pass upload (#564)
 
-The upload service leaves a file alone when its size equals the remote copy's, so `deploy.py` sends every same-size,
-changed, unhashed file **twice**: first padded by one byte (the remote size now differs), then in a second request with
+The upload service leaves a file alone when its size equals the remote copy's. `deploy.py` first compares each same-size
+unhashed file with the live copy (a file that is already identical needs nothing), then sends every one that changed without
+changing size **twice**: first padded by one byte (the remote size now differs), then in a second request with
 its exact bytes. The padded copy is never the final state: `index.html` pins `libopenmpt-worklet.js` with an SRI digest
 and every runtime file's `?v=` names its exact content, so a stray trailing newline stops the engine from loading (it did,
 on staging, before this) — and under the immutable cache policy a wrong copy is cached for a year. `verify_live_content`
 compares every unhashed file byte for byte (no whitespace tolerance), so a copy that is off by one byte fails the deploy.
+Only the files that really changed at the same size (`version.json`, `sw.js`, …) ever exist padded, and only for the seconds
+between the passes: padding every same-size file, as the first version of this did, corrupted the `.wasm` for a tab that
+reloaded mid-deploy (`reached end while decoding section length`) — and an immutable `?v=` URL would keep that copy.

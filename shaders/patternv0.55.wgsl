@@ -49,7 +49,11 @@ struct ChannelState { volume: f32, pan: f32, freq: f32, trigger: u32, noteAge: f
 @group(0) @binding(3) var<storage, read> channels: array<ChannelState>;
 @group(0) @binding(4) var buttonsSampler: sampler;
 @group(0) @binding(5) var buttonsTexture: texture_2d<f32>;
-@group(0) @binding(6) var oscTexture: texture_1d<f32>;
+// texture_2d, not texture_1d: the host's binding-6 layout entry has no viewDimension (so '2d')
+// and the oscilloscope texture (2048 x 1 r32float) is a 2D N x 1 texture. A texture_1d declaration fails
+// pipeline creation ("binding dimension doesn't match the layout"), which left this
+// shader blank in the app (found by the release visual audit, #559).
+@group(0) @binding(6) var oscTexture: texture_2d<f32>;
 
 struct VertexOut {
   @builtin(position) position: vec4<f32>,
@@ -364,7 +368,7 @@ fn fs(in: VertexOut) -> @location(0) vec4<f32> {
   if (fragRadius < rInner * 1.1) {
     let oscNorm = (fragAngle + 3.14159265) / 6.2831853;
     let oscIndex = u32(oscNorm * 2048.0) % 2048u;
-    let oscSample = textureLoad(oscTexture, oscIndex, 0).r;
+    let oscSample = textureLoad(oscTexture, vec2<u32>(oscIndex, 0u), 0).r;
     let traceCenter = rInner * 0.5;
     let traceAmp = rInner * 0.45;
     let oscRadius = traceCenter + oscSample * traceAmp;

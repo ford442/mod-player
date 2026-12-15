@@ -1,0 +1,111 @@
+{
+  "at": "2026-12-05T01:53:04.026Z",
+  "base": "https://test.1ink.us/xm-player/",
+  "before": "030d9d47543e53655d349ea500e3a8b9a1ba0d50",
+  "after": "8c67c3d38f7f8fd4a170eee0c5f7f80fedfa86df",
+  "browser": {
+    "engine": "playwright",
+    "product": "Chromium",
+    "version": "158.0.8127.88",
+    "source": "CHROME_PATH",
+    "executablePath": "/usr/bin/google-chrome"
+  },
+  "results": [
+    {
+      "name": "before: the open tab is on the live commit and playing",
+      "ok": true,
+      "detail": "030d9d47543e"
+    },
+    {
+      "name": "before: crossOriginIsolated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "before: the returning browser has the app and a service-worker cache generation",
+      "ok": true,
+      "detail": "030d9d47543e mod-player-030d9d47543e-test"
+    },
+    {
+      "name": "open tab: it notices the new build and shows the update banner",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab: it warns that reloading stops the music",
+      "ok": true,
+      "detail": "A new version is available. Reloading will stop the music. Reload Later"
+    },
+    {
+      "name": "open tab: nothing reloaded by itself — the music is still playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab after a plain Reload: the new commit",
+      "ok": true,
+      "detail": "8c67c3d38f7f"
+    },
+    {
+      "name": "open tab after Reload: it runs an entry chunk",
+      "ok": true,
+      "detail": "index-DhhgcydG.js → index-BP4vCumd.js"
+    },
+    {
+      "name": "open tab after Reload: the shaders",
+      "ok": true,
+      "detail": "shaders/patternv0.30b.wgsl unchanged between these two builds (cda6a94827)"
+    },
+    {
+      "name": "open tab after Reload: no update banner",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab after Reload: plays",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "returning: a plain navigation lands on the new commit",
+      "ok": true,
+      "detail": "8c67c3d38f7f"
+    },
+    {
+      "name": "returning: the entry chunk and shader version it runs",
+      "ok": true,
+      "detail": "index-BP4vCumd.js · shader unchanged"
+    },
+    {
+      "name": "returning: no failed requests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "returning: nothing asked for the old build's entry chunk",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "returning: index.html came from the server, revalidated, not stale",
+      "ok": true,
+      "detail": "200 no-cache"
+    },
+    {
+      "name": "returning: the new worker took over — one cache generation, not the old one",
+      "ok": true,
+      "detail": "mod-player-030d9d47543e-test → mod-player-8c67c3d38f7f-test"
+    },
+    {
+      "name": "returning: plays",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors or console errors during the run",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "pageErrors": []
+}

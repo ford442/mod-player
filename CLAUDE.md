@@ -56,7 +56,8 @@ mod-player/
 │                                #   fxVisualState. Lazy chunk: fxRackController, FxRack, FxSlot, modules/, room/, offline/
 │
 ├── audio/midi/                  # MIDI out (#538): clock / transport / note-out observer of the PlayerEngine — docs/MIDI_CONTROLS.md
-├── workers/                     # Parser, export, and module-create (#513) Web Workers
+├── audio/export/                # Export Studio (#551): planner, worker pool, job runner, zip/folder sinks, README — docs/EXPORT.md
+├── workers/                     # Parser, export (#551: probe + one render job per message), and module-create (#513) Web Workers
 ├── utils/                       # Pure helpers: shaderRegistry/shaderVersion, gpuPacking, geometryConstants, playheadPrediction, …
 ├── src/renderers/               # Pattern renderer abstraction (webgpu/webgl2/html selection)
 ├── shaders/                     # WGSL source shaders (+ shaders/lib/ includes); synced to public/shaders/
@@ -101,6 +102,7 @@ npm run smoke:edge       # #564: zero-byte / truncated / oversized / 64-channel 
 npm run soak             # #564: 30 min playback + 50 loads + 50 shader switches at 1080p; judged on a real GPU only (docs/SOAK.md)
 npm run check:cache-headers -- <https://host/base/> # #564: a live host's headers vs the cache policy, printed curl-style (docs/DEPLOY.md)
 npm run smoke:fx:ci  # FX rack on headless Chrome (#453): bypass null, crossfade clicks, parity, character CPU (needs a preview on BASE_URL)
+npm run smoke:export # Export Studio (#551): stems zip nulls against the mix, save-picker stream, cancel, peak memory (needs a preview on BASE_URL)
 npm run gen:irs      # Synthesize Opus IRs + PCM WAV fallbacks → public/ir/ + manifest (needs ffmpeg/libopus; outputs committed)
 npm run verify:irs   # IR files match the manifest and the synth spec (no ffmpeg; tests/build/irAssets.test.ts runs it)
 node scripts/symbolicate.mjs report.json # Name the wasm-function[N] frames of a "Copy diagnostics" fault report (docs/FAULT_REPORTS.md)

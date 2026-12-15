@@ -61,7 +61,16 @@ const liveSha = async () => {
 };
 
 async function bootApp(page, url) {
-  await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
+  // The host resets connections after a burst of requests: retry a navigation it dropped.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
+      break;
+    } catch (err) {
+      if (attempt >= 4 || !/ERR_CONNECTION|ERR_NETWORK|ERR_TIMED_OUT/.test(String(err))) throw err;
+      await sleep(5000 * attempt);
+    }
+  }
   await waitForFunction(page, () => window.__TEST_HOOKS__?.isModuleLoaded?.() === true, { timeout: TIMEOUT });
 }
 async function isPlaying(page) {
@@ -182,8 +191,13 @@ async function main() {
     check('returning: nothing asked for the old build\'s entry chunk', stale.length === 0, stale.map((e) => e.url.split('/').pop()).join(', '));
     const indexRes = retTrace.find((e) => new URL(e.url).pathname === new URL(base).pathname || new URL(e.url).pathname.endsWith('/index.html'));
     check('returning: index.html came from the server, revalidated, not stale', Boolean(indexRes) && /no-cache/i.test(indexRes?.headers?.['cache-control'] ?? ''), `${indexRes?.status} ${indexRes?.headers?.['cache-control']}`);
-    await sleep(8000); // the service worker's takeover and cache clean-up
-    const cachesAfter = await swCaches(retSecond);
+    // The service worker's takeover and its clean-up of the old cache generation take their own time (service-worker
+    // jobs run late in a busy headless browser): poll for them instead of guessing a delay.
+    let cachesAfter = await swCaches(retSecond);
+    for (const end = Date.now() + 40000; Date.now() < end && !(cachesAfter.length === 1 && !cachesBefore.includes(cachesAfter[0] ?? '')); ) {
+      await sleep(1000);
+      cachesAfter = await swCaches(retSecond);
+    }
     check('returning: the new worker took over — one cache generation, not the old one', cachesAfter.length === 1 && !cachesAfter.some((c) => cachesBefore.includes(c)), `${cachesBefore.join(',')} → ${cachesAfter.join(',')}`);
     await retSecond.getByRole('button', { name: 'Play', exact: true }).first().click({ timeout: 15000 });
     await waitForFunction(retSecond, () => window.__TEST_HOOKS__?.getIsPlaying?.() === true, { timeout: TIMEOUT });

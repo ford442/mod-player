@@ -18,6 +18,11 @@ describe('crossOriginIsolationHeaders', () => {
     expect(vendorManualChunk('/workspace/node_modules/three-mesh-bvh/src/index.js')).toBe('three-r3f');
     expect(vendorManualChunk('/workspace/components/App.tsx')).toBeUndefined();
   });
+
+  it("names the Export Studio's fflate chunk; three-stdlib's nested copy stays with three (#551)", () => {
+    expect(vendorManualChunk('/workspace/node_modules/fflate/esm/browser.js')).toBe('fflate');
+    expect(vendorManualChunk('/workspace/node_modules/three-stdlib/node_modules/fflate/esm/browser.js')).toBe('three-r3f');
+  });
 });
 
 describe('react-vendor chunk (keeps three-r3f off the initial page load)', () => {

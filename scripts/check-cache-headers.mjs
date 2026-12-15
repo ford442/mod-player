@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url';
 const IMMUTABLE_RE = /(^|[\s,])immutable([\s,]|$)/i;
 const maxAge = (cc) => Number(/max-age=(\d+)/i.exec(cc ?? '')?.[1] ?? Number.NaN);
 const hasMaxAgeYear = (cc) => maxAge(cc) >= 31536000;
-const COMPRESSIBLE = /^(text\/|application\/(json|javascript|wasm|manifest\+json)|image\/svg)/i;
+const COMPRESSIBLE = /^(text\/|application\/(json|(x-)?javascript|ecmascript|wasm|manifest\+json)|image\/svg)/i;
 
 /** @typedef {{ name: string, url: string, expect: 'immutable' | 'revalidate' | 'missing', compressed?: boolean, minBytes?: number }} Probe */
 

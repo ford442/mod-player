@@ -29,13 +29,13 @@ export const MidiControlsPanel: React.FC<MidiControlsPanelProps> = ({ midi, isDa
           className={cn(
             'px-3 py-1.5 rounded border transition-colors',
             midi.accessGranted
-              ? 'bg-green-900/40 text-green-300 border-green-700'
-              : 'bg-cyan-900/40 text-cyan-200 border-cyan-600 hover:bg-cyan-800/50',
+              ? 'bg-[var(--panel-inset)] text-[var(--text-primary)] border-[var(--meter-fill)]'
+              : 'bg-[var(--panel-inset)] text-[var(--text-accent)] border-[var(--text-accent)] hover:bg-[var(--panel-raised)]',
           )}
         >
           {midi.accessGranted ? '✓ MIDI Connected' : 'Enable MIDI'}
         </button>
-        <label className="flex items-center gap-2 text-gray-400">
+        <label className="flex items-center gap-2 text-[var(--text-secondary)]">
           <input
             type="checkbox"
             checked={midi.enabled}
@@ -47,7 +47,7 @@ export const MidiControlsPanel: React.FC<MidiControlsPanelProps> = ({ midi, isDa
         <button
           type="button"
           onClick={() => midi.restoreDefaultMappings()}
-          className="px-2 py-1 rounded border border-gray-600 text-gray-400 hover:text-gray-200"
+          className="px-2 py-1 rounded border border-[var(--panel-border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           Reset mappings
         </button>
@@ -72,7 +72,7 @@ export const MidiControlsPanel: React.FC<MidiControlsPanelProps> = ({ midi, isDa
       )}
 
       <details className={cn('rounded border p-2', isDarkMode ? 'border-gray-700' : 'border-gray-300')}>
-        <summary className="cursor-pointer text-gray-400">Default mapping table</summary>
+        <summary className="cursor-pointer text-[var(--text-secondary)]">Default mapping table</summary>
         <ul className="mt-2 space-y-1 text-[10px] text-gray-500 max-h-40 overflow-y-auto">
           {DEFAULT_MIDI_MAPPINGS.map((m) => (
             <li key={m.id}>

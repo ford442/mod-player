@@ -6,9 +6,9 @@ import type { LibraryEntry, LibraryImportProgress, LibraryRoot } from '../types/
 import type { PatternCellPatch, PatternEditField } from '../utils/patternEdit';
 import type { RemoteSong, SongSaveRequest, ShaderMeta } from '../utils/storageApi';
 import type { useMidiControls } from '../hooks/useMidiControls';
-import type { OfflineExportState } from '../hooks/useOfflineExport';
+import type { ExportStudioState } from '../hooks/useExportStudio';
+import type { ExportModuleInfo, ExportStudioSettings } from '../audio/export/types';
 import type { PerformanceCaptureState } from '../hooks/usePerformanceCapture';
-import type { ExportSampleRate } from '../utils/wavEncoder';
 
 /**
  * Feature panels, library, media, export — callbacks and state owned by the App composition root.
@@ -85,10 +85,13 @@ export interface PlayerFeaturesValue {
   onSequencerCellEdit?: (row: number, channel: number) => void;
   onExportPatternDump?: () => void;
   midiControls?: ReturnType<typeof useMidiControls>;
-  onExportWav: (sampleRate: ExportSampleRate) => void;
+  onExport: (settings: ExportStudioSettings) => void;
+  onCancelExport: () => void;
+  /** Channel names + metadata of the loaded module for the export panel (null: none loaded). */
+  onProbeExportModule: () => Promise<ExportModuleInfo | null>;
   onStartCapture: () => void;
   onStopCapture: () => void;
-  offlineExportState: OfflineExportState;
+  offlineExportState: ExportStudioState;
   isExporting: boolean;
   captureState: PerformanceCaptureState;
   isRecording: boolean;

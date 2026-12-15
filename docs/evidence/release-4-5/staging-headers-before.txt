@@ -1,0 +1,148 @@
+=== /
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Sat, 28 Nov 2026 04:55:01 GMT
+etag: "b7e-6614efaa9a49a-gzip"
+cache-control: max-age=600
+expires: Fri, 04 Dec 2026 22:41:43 GMT
+vary: Accept-Encoding,User-Agent
+content-encoding: gzip
+cross-origin-resource-policy: cross-origin
+content-length: 1353
+content-type: text/html
+=== /index.html
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Sat, 28 Nov 2026 04:55:01 GMT
+etag: "b7e-6614efaa9a49a-gzip"
+cache-control: max-age=600
+expires: Fri, 04 Dec 2026 22:41:43 GMT
+vary: Accept-Encoding,User-Agent
+content-encoding: gzip
+cross-origin-resource-policy: cross-origin
+content-length: 1353
+content-type: text/html
+=== /sw.js
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Sat, 28 Nov 2026 04:55:51 GMT
+etag: "de6-6614efdadcf64-gzip"
+cache-control: max-age=172800
+expires: Sun, 06 Dec 2026 22:31:44 GMT
+vary: Accept-Encoding,User-Agent
+content-encoding: gzip
+cross-origin-resource-policy: cross-origin
+content-length: 1570
+content-type: application/x-javascript; charset=utf-8
+=== /version.json
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+cache-control: no-cache
+last-modified: Sat, 28 Nov 2026 04:55:52 GMT
+etag: "a1-6614efdbcc42e"
+content-length: 161
+cache-control: max-age=172800
+expires: Sun, 06 Dec 2026 22:31:44 GMT
+vary: User-Agent
+cross-origin-resource-policy: cross-origin
+content-type: application/json
+=== /manifest.json
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Sat, 28 Nov 2026 04:55:02 GMT
+etag: "229-6614efab889c3"
+content-length: 553
+cache-control: max-age=172800
+expires: Sun, 06 Dec 2026 22:31:44 GMT
+vary: User-Agent
+cross-origin-resource-policy: cross-origin
+content-type: application/json
+=== /assets/index-FGaf6-IC.js
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Sat, 28 Nov 2026 04:54:52 GMT
+etag: "afef5-6614efa26c2d0-gzip"
+cache-control: max-age=172800
+expires: Sun, 06 Dec 2026 22:31:44 GMT
+vary: Accept-Encoding,User-Agent
+content-encoding: gzip
+cross-origin-resource-policy: cross-origin
+content-type: application/x-javascript; charset=utf-8
+=== /shaders/patternv0.30b.wgsl
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Sat, 28 Nov 2026 04:55:23 GMT
+etag: "3dc4-6614efc037787"
+content-length: 15812
+cache-control: max-age=172800
+expires: Sun, 06 Dec 2026 22:31:44 GMT
+vary: User-Agent
+cross-origin-resource-policy: cross-origin
+content-type: text/wgsl
+=== /worklets/libopenmpt-worklet.wasm
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Sat, 28 Nov 2026 04:56:01 GMT
+etag: "14948d-6614efe438e25-gzip"
+cache-control: max-age=172800
+expires: Sun, 06 Dec 2026 22:31:45 GMT
+vary: Accept-Encoding,User-Agent
+content-encoding: gzip
+cross-origin-resource-policy: cross-origin
+content-type: application/wasm
+=== /worklets/openmpt-worklet.js
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Sat, 28 Nov 2026 04:56:02 GMT
+etag: "d433-6614efe52f053-gzip"
+cache-control: max-age=172800
+expires: Sun, 06 Dec 2026 22:31:45 GMT
+vary: Accept-Encoding,User-Agent
+content-encoding: gzip
+cross-origin-resource-policy: cross-origin
+content-length: 13892
+content-type: application/x-javascript; charset=utf-8
+=== /icon-512.png
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Mon, 07 Sep 2026 05:21:10 GMT
+etag: "991ef2-65addc93b369d"
+content-length: 10034930
+cache-control: max-age=2592000
+expires: Sun, 03 Jan 2027 22:31:45 GMT
+vary: User-Agent,Accept-Encoding
+cross-origin-resource-policy: cross-origin
+content-type: image/png
+=== /clouds.mp4
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-opener-policy: same-origin
+cross-origin-embedder-policy: require-corp
+last-modified: Mon, 07 Sep 2026 05:21:05 GMT
+etag: "ecf76-65addc8eff421"
+content-length: 970614
+cache-control: max-age=172800
+expires: Sun, 06 Dec 2026 22:31:45 GMT
+vary: User-Agent
+cross-origin-resource-policy: cross-origin
+content-type: video/mp4
