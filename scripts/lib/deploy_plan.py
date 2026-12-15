@@ -103,8 +103,6 @@ def plan_same_size_files(build_path: Path, skip_sizes: dict, live_bytes: Optiona
             continue
         decisions[rel_s] = "pad"
     return decisions
-
-
 def exact_pass_files(decisions: dict) -> list:
     """The files that went out padded and need a second, exact upload."""
     return sorted(rel for rel, action in decisions.items() if action == "pad")
