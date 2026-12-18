@@ -25,7 +25,9 @@ for (const u of extra) found.add(u);
 let bad = 0;
 for (const href of [...found].sort()) {
   const res = await fetch(href, { redirect: 'manual' });
-  const ok = res.status === 200;
+  // A static server with an SPA fallback (vite preview) answers 200 text/html for a file that is not there.
+  const type = res.headers.get('content-type') ?? '';
+  const ok = res.status === 200 && (href === page.href || /\/$|\.html$/.test(new URL(href).pathname) || !type.startsWith('text/html'));
   if (!ok) {
     bad++;
     console.error(`✗ ${res.status} ${href}${res.headers.get('location') ? ` -> ${res.headers.get('location')}` : ''}`);

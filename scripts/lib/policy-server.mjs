@@ -50,10 +50,12 @@ const MIME = {
 
 /**
  * @param {{ root: string, port?: number, host?: string }} options
- * @returns {Promise<{ origin: string, setRoot: (dir: string) => void, log: Array<{ path: string, status: number, conditional: boolean, cacheControl: string | null }>, clearLog: () => void, close: () => Promise<void> }>}
+ * @returns {Promise<{ origin: string, setRoot: (dir: string, headersFor?: ((pathname: string) => Record<string, string>) | null) => void, log: Array<{ path: string, status: number, conditional: boolean, cacheControl: string | null }>, clearLog: () => void, close: () => Promise<void> }>}
  */
 export async function startPolicyServer({ root, port = 0, host = '127.0.0.1' }) {
   let current = root;
+  /** Response headers that differ from the policy, per root: an older deployment served its own. */
+  let override = null;
   const log = [];
 
   const server = createServer((req, res) => {
@@ -80,6 +82,7 @@ export async function startPolicyServer({ root, port = 0, host = '127.0.0.1' }) 
       'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
       'Cache-Control': cacheControl,
       ETag: etag,
+      ...override?.(pathname),
     };
     if (req.headers['if-none-match'] === etag) {
       res.writeHead(304, { ...isolation, 'Cache-Control': cacheControl, ETag: etag }).end();
@@ -99,8 +102,9 @@ export async function startPolicyServer({ root, port = 0, host = '127.0.0.1' }) 
   const address = server.address();
   return {
     origin: `http://${host}:${typeof address === 'object' && address ? address.port : port}`,
-    setRoot: (dir) => {
+    setRoot: (dir, headersFor = null) => {
       current = dir;
+      override = headersFor;
     },
     log,
     clearLog: () => {

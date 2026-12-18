@@ -48,6 +48,50 @@ After the upload `deploy.py` verifies the live site: `version.json`'s SHA and pr
 and every non-hashed file (everything except `assets/<name>-<hash>.<ext>`, HTML and dot-files) must be
 byte-identical to `dist/`. A live site it cannot read counts as a failure (exit 1).
 
+## Releasing from a tag
+
+Build once, archive that build, upload that build, so the archive on the GitHub release is what is live.
+
+```bash
+git switch --detach v1.0.0 && git status --porcelain        # must print nothing
+rm -rf node_modules dist && npm ci && npm run preflight
+npm run build:go:verify
+python3 scripts/restore.py --pack dist --out ../xm-player-v1.0.0-go.tar.gz && sha256sum ../xm-player-v1.0.0-go.tar.gz
+npm run deploy:go:upload-only                               # uploads this dist/; does not rebuild
+BASE_URL=https://go.1ink.us/xm-player/ EXPECT_SHA=$(git rev-parse 'v1.0.0^{commit}') npm run smoke:release
+gh release create v1.0.0 --verify-tag -F docs/releases/v1.0.0.md ../xm-player-v1.0.0-go.tar.gz
+```
+
+To rehearse on staging, pack a `build:xm-player` build the same way, or build public and use
+`python3 deploy.py --profile public --no-build`.
+
+## Rollback
+
+**Roll back first, investigate afterwards**, when production shows any of: `smoke:release` failing; no audible
+playback; a blank or broken page for a new or returning visitor; `crossOriginIsolated !== true`; wrong SHA or
+profile in `version.json` that a redeploy of the same archive does not fix.
+**Who decides:** the repository owner. Anyone who sees a trigger reports it at once.
+
+Before every production deploy, have the archive of what is live now (the previous release's asset, or a snapshot)
+and check it: `python3 scripts/restore.py --site go --from <archive> --dry-run` should plan only `.htaccess`
+(it cannot be read back) and, for the 2026-09-07 snapshot, the `version.json` marker.
+
+```bash
+python3 scripts/restore.py --site go --from <archive>       # verifies checksums, uploads, compares live bytes
+curl -s https://go.1ink.us/xm-player/version.json           # the archive's SHA; 0000… for the 2026-09-07 build
+curl -sI https://go.1ink.us/xm-player/ | grep -i cross-origin
+```
+
+- **Duration:** not yet measured. Record it in the staging rehearsal.
+- **Asset pruning:** a deploy prunes old `assets/` by default; a restore uploads whatever is missing and never
+  prunes. Files the failed release added stay on the server, referenced by nothing.
+- **Service worker:** nothing to do. The restored `sw.js` differs, so browsers install it and it deletes the other
+  caches. `npm run smoke:upgrade` rehearses upgrade and rollback in one persistent browser profile.
+- **Open tabs** on the failed release show the "new version" banner and reload into the restored build.
+- **The 2026-09-07 build** has no commit, tag or `version.json`: only its snapshot can restore it. Its `.htaccess`
+  in the snapshot is reconstructed (see the snapshot's `PROVENANCE.md`), and it serves COEP `credentialless`.
+  `smoke:release` is expected to fail against it; check playback by hand.
+
 ## What is uploaded
 
 Only Vite's content-hashed `assets/` files are skipped when the remote copy has the same size (a changed file

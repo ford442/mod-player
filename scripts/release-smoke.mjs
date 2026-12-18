@@ -39,7 +39,12 @@ const VIEWPORTS = [
   { width: 820, height: 1180 },
   { width: 1920, height: 1080 },
 ];
-/** Console lines / requests that are expected. Every entry needs a reason. Currently none. */
+/**
+ * Console lines / requests that are expected. Every entry needs a reason.
+ * In code rather than here, because it needs the request object: a HEAD that already got its 2xx and is then
+ * reported ERR_ABORTED. The app's two HEAD pre-flights (utils/parserWorker.ts, audio/engine/workletUrls.ts)
+ * end this way in Chromium; a HEAD has no body, so nothing was lost. Anything else that fails still counts.
+ */
 const ALLOW = [];
 
 const results = [];
@@ -61,7 +66,16 @@ async function run(browser, viewport) {
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') consoleLines.push(`console.${m.type()}: ${m.text()}`);
   });
-  context.on('requestfailed', (r) => badRequests.push(`failed (${r.failure()?.errorText}) ${r.url()}`));
+  const failures = [];
+  context.on('requestfailed', (r) => {
+    failures.push(
+      (async () => {
+        const errorText = r.failure()?.errorText;
+        if (r.method() === 'HEAD' && errorText === 'net::ERR_ABORTED' && (await r.response())?.ok()) return;
+        badRequests.push(`failed (${errorText}) ${r.method()} ${r.url()}`);
+      })(),
+    );
+  });
   context.on('response', (r) => {
     if (r.status() >= 300 && r.status() !== 304) badRequests.push(`HTTP ${r.status()} ${r.url()}`);
   });
@@ -107,6 +121,7 @@ async function run(browser, viewport) {
     check(`${size}: run completed`, false, String(err).split('\n')[0]);
     await page.screenshot({ path: join(OUTPUT_DIR, `${size}-failed.png`) }).catch(() => {});
   }
+  await Promise.all(failures);
   const noisy = consoleLines.filter((l) => !allowed(l));
   check(`${size}: no console errors or warnings`, noisy.length === 0, noisy.slice(0, 5).join(' | '));
   const bad = badRequests.filter((l) => !allowed(l));
