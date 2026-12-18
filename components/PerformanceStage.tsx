@@ -194,7 +194,7 @@ export function PerformanceStage({ studioDisplayHost = null }: PerformanceStageP
           highlightInstrument={selectedInstrumentIndex ?? 0}
           instrumentPalette={instrumentPalette}
           stepsLength={stepsLength}
-          onStepsLengthToggle={() => setStepsLength(stepsLength === 32 ? 64 : 32)}
+          onStepsLengthChange={setStepsLength}
           chassisDark={chassisDark}
           // Night Mode 2.0
           nightModeEnabled={isNightShader && nightModeEnabled}

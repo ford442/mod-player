@@ -5,21 +5,18 @@ import { usesOscilloscope } from '../utils/shaderVersion';
 import { usePlayerEngine, usePlayerEngineInstance } from '../hooks/usePlayerEngine';
 import { useDisplayShader } from '../hooks/usePlayerView';
 import { usePlayerUiStore } from '../store/playerUiStore';
-import { useShaderPrefsStore } from '../store/shaderPrefsStore';
 
-/** Theme attribute on <html>, and the steps-length reset for shaders without a steps control. */
+/**
+ * Theme attribute on <html>. (There is no display-steps reset here any more: forcing 32
+ * whenever a shader lacked the old 32/64 toggle clipped the v0.50+ rings to half a
+ * pattern and overwrote the saved choice on every load — utils/displaySteps.ts.)
+ */
 export function useAppPresentationEffects(): void {
   const theme = usePlayerUiStore((s) => s.theme);
-  const setStepsLength = useShaderPrefsStore((s) => s.setStepsLength);
-  const { isStepsShader } = useDisplayShader();
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
-
-  useEffect(() => {
-    if (!isStepsShader) setStepsLength(32);
-  }, [isStepsShader, setStepsLength]);
 }
 
 /** Consumers of the engine's audio taps: the ProjectM bridge, the analysis bus fallback, the scope buffer. */

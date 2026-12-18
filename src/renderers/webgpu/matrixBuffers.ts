@@ -24,7 +24,8 @@ import { createLogger } from '../../../utils/log';
 
 const log = createLogger('DURA-PARITY');
 
-const CELLS_USAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
+// COPY_SRC: WebGPURenderer copies the display-steps page out of the packed pattern cells.
+const CELLS_USAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
 
 export interface CellsUploadOptions {
   device: GPUDevice;

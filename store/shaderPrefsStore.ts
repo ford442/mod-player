@@ -19,6 +19,12 @@ import {
 } from '../types/bloomPresets';
 import { readLocalStorage, writeLocalStorage } from '../utils/localStorageIO';
 import {
+  DEFAULT_DISPLAY_STEPS,
+  DISPLAY_STEPS_STORAGE_KEY,
+  parseDisplaySteps,
+  type DisplaySteps,
+} from '../utils/displaySteps';
+import {
   clearLegacyThumbnailStorage,
   loadShaderThumbnailRecords,
   saveShaderThumbnailRecord,
@@ -85,7 +91,8 @@ export interface ShaderPrefsState {
   colorScheme: ColorScheme;
   colorPalette: number;
   paletteMode: number;
-  stepsLength: 32 | 64;
+  /** Rows a visualizer lays out at once (utils/displaySteps.ts); longer patterns page. */
+  stepsLength: DisplaySteps;
   nightModeEnabled: boolean;
   nightModePreset: NightPreset;
   crtEnabled: boolean;
@@ -111,7 +118,7 @@ export interface ShaderPrefsState {
   setColorScheme: (scheme: ColorScheme) => void;
   setColorPalette: (palette: number) => void;
   setPaletteMode: (mode: number) => void;
-  setStepsLength: (length: 32 | 64) => void;
+  setStepsLength: (length: DisplaySteps) => void;
   setNightModeEnabled: (enabled: boolean) => void;
   setNightModePreset: (preset: NightPreset) => void;
   setCrtEnabled: (enabled: boolean) => void;
@@ -141,7 +148,7 @@ export const useShaderPrefsStore = create<ShaderPrefsState>((set, get) => ({
   colorScheme: DEFAULT_COLOR_SCHEME,
   colorPalette: readLocalStorage<number>('xasm1_colorPalette', 0),
   paletteMode: readLocalStorage<number>('xasm1_paletteMode', 0),
-  stepsLength: readLocalStorage<32 | 64>('xasm1_stepsLength', 32),
+  stepsLength: parseDisplaySteps(readLocalStorage<unknown>(DISPLAY_STEPS_STORAGE_KEY, null)) ?? DEFAULT_DISPLAY_STEPS,
   nightModeEnabled: readLocalStorage<boolean>('xasm1_nightMode_enabled', false),
   nightModePreset: readLocalStorage<NightPreset>('xasm1_nightMode_preset', DEFAULT_NIGHT_PRESET),
   crtEnabled: readLocalStorage<boolean>('xasm1-crt-enabled', false),
@@ -259,8 +266,9 @@ export const useShaderPrefsStore = create<ShaderPrefsState>((set, get) => ({
     set({ paletteMode });
   },
   setStepsLength: (stepsLength) => {
-    writeLocalStorage('xasm1_stepsLength', stepsLength);
-    set({ stepsLength });
+    const value = parseDisplaySteps(stepsLength) ?? DEFAULT_DISPLAY_STEPS;
+    writeLocalStorage(DISPLAY_STEPS_STORAGE_KEY, value);
+    set({ stepsLength: value });
   },
   setNightModeEnabled: (nightModeEnabled) => {
     writeLocalStorage('xasm1_nightMode_enabled', nightModeEnabled);

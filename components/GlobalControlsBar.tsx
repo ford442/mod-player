@@ -2,6 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { ShaderSelectorPanel } from './ShaderSelectorPanel';
 import { AccessibilityPanel } from './AccessibilityPanel';
 import { OutputDevicePicker } from './OutputDevicePicker';
+import { DisplayStepsControl } from './DisplayStepsControl';
 import { cn } from '../utils/cn';
 import { setLiteOverride } from '../utils/deviceCapabilities';
 import { usesInstrumentPalette } from '../utils/shaderVersion';
@@ -71,7 +72,7 @@ export function GlobalControlsBar() {
   const isDarkMode = !LIGHT_THEMES.has(theme);
   const showDevSurface = !IS_PUBLIC_MODE;
   const isModuleLoaded = usePlayerEngine((s) => s.isModuleLoaded);
-  const { isStepsShader } = useDisplayShader();
+  const { pagesDisplaySteps } = useDisplayShader();
   const { favorites: validShaderFavorites, recents: validShaderRecents } = useValidShaderLists();
   const {
     setIs3DMode,
@@ -317,23 +318,14 @@ export function GlobalControlsBar() {
             </button>
           )}
         </div>
-        {isStepsShader && (
-          <>
-            <div className={cn('w-px h-6', isDarkMode ? 'bg-gray-800' : 'bg-gray-300')}></div>
-            <button
-              onClick={() => setStepsLength(stepsLength === 32 ? 64 : 32)}
-              className={cn(
-                'text-xs font-mono px-2 py-1 rounded border transition-colors',
-                isDarkMode
-                  ? 'bg-gray-800 text-gray-300 border-gray-600 hover:bg-gray-700 hover:text-white'
-                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50',
-              )}
-              title="Toggle pattern length (32 or 64 steps visible)"
-            >
-              {stepsLength} Steps
-            </button>
-          </>
-        )}
+        {/* Display steps — every build (public included): the default shader pages too. */}
+        <div className={cn('w-px h-6', isDarkMode ? 'bg-gray-800' : 'bg-gray-300')}></div>
+        <DisplayStepsControl
+          value={stepsLength}
+          onChange={setStepsLength}
+          isDarkMode={isDarkMode}
+          disabled={!pagesDisplaySteps}
+        />
         {/* Accessibility settings — always visible */}
         <AccessibilityPanel />
       </div>

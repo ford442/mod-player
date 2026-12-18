@@ -142,8 +142,9 @@ export const showsChannelInvertButton = (shaderFile: string): boolean =>
 export const usesCircularRowPaging = (shaderFile: string): boolean =>
   resolveShaderMeta(shaderFile).circularRowPaging;
 
-export const usesStepsDrivenVisibleRows = (shaderFile: string): boolean =>
-  resolveShaderMeta(shaderFile).stepsDrivenVisibleRows;
+/** The display-steps setting pages this shader's rows (utils/displaySteps.ts). */
+export const usesDisplayStepsPaging = (shaderFile: string): boolean =>
+  resolveShaderMeta(shaderFile).displayStepsPaging;
 
 export const isHorizontalLayoutShader = (shaderFile: string): boolean =>
   resolveShaderMeta(shaderFile).layoutMode === 'horizontal_32';

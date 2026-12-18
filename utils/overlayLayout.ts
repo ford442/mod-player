@@ -1,6 +1,10 @@
 /**
- * Shared WebGL hybrid overlay layout — keeps overlay grid aligned with WebGPU WGSL.
- * Used by useWebGLOverlay, WebGL2PatternRenderer, and frameDraw (steps-driven rows).
+ * Shared row-window + WebGL hybrid overlay layout — keeps every renderer on the same rows.
+ * Used by frameDraw / WebGPURenderer (WebGPU), useWebGLOverlay and WebGL2PatternRenderer (GLSL).
+ *
+ * The display-steps window (utils/displaySteps.ts) is resolved here against the
+ * shader registry: a paging shader sees `slots` rows starting at `start`, with a
+ * page-relative playhead, on every backend.
  */
 import { resolveShaderMeta } from './shaderRegistry';
 import {
@@ -9,7 +13,8 @@ import {
   getLayoutModeFromShader,
   type LayoutMode,
 } from './geometryConstants';
-import { usesStepsDrivenVisibleRows } from './shaderVersion';
+import { usesDisplayStepsPaging } from './shaderVersion';
+import { resolveDisplayWindow, type DisplayRowWindow } from './displaySteps';
 
 export type OverlayLayoutInput = {
   shaderFile: string;
@@ -19,7 +24,10 @@ export type OverlayLayoutInput = {
   /** Channel count including padTopChannel header slot when enabled. */
   numChannels: number;
   padTopChannel: boolean;
+  /** Display steps (16–256); undefined = DEFAULT_DISPLAY_STEPS. */
   stepsLength?: number | undefined;
+  /** Live pattern-relative playhead (fractional rows); picks the page. Defaults to 0. */
+  playhead?: number | undefined;
 };
 
 export type OverlayHorizontalMetrics = {
@@ -33,12 +41,20 @@ export type OverlayHorizontalMetrics = {
 
 export type ResolvedOverlayLayout = {
   layoutMode: LayoutMode;
+  /** Debug label: `${slots}-STEP` for horizontal shaders, `CIRCULAR` otherwise. */
+  layoutLabel: string;
+  /** Row slots per page (= window.slots). */
   stepsPerPage: number;
   /** Step slots instanced in the WebGL overlay pass. */
   overlayVisibleSteps: number;
   overlayTotalInstances: number;
-  /** Value for u_rows / WGSL numRows when steps cap applies. */
+  /** Value for u_rows / WGSL numRows: the window's slot count. */
   uniformRows: number;
+  /** First pattern row of the window (u_rowOffset). */
+  rowOffset: number;
+  /** Playhead relative to the window (u_playhead / WGSL playheadRow). */
+  localPlayhead: number;
+  window: DisplayRowWindow;
   horizontal: OverlayHorizontalMetrics | null;
 };
 
@@ -48,38 +64,35 @@ export function horizontalPadRowRemapEnabled(shaderFile: string, padTopChannel: 
   return resolveShaderMeta(shaderFile).horizontalPadRowRemap;
 }
 
+/**
+ * The rows `shaderFile` shows: a display-steps page for a paging shader, the whole
+ * pattern for one that keeps its own row view (`displayStepsPaging: false`).
+ */
+export function resolveShaderDisplayWindow(
+  shaderFile: string,
+  matrixNumRows: number,
+  stepsLength: number | undefined,
+  playhead: number,
+): DisplayRowWindow {
+  return resolveDisplayWindow(matrixNumRows, stepsLength, playhead, usesDisplayStepsPaging(shaderFile));
+}
+
 export function resolveOverlayLayout(input: OverlayLayoutInput): ResolvedOverlayLayout {
-  const meta = resolveShaderMeta(input.shaderFile);
-  const stepsLength = input.stepsLength ?? 32;
+  const window = resolveShaderDisplayWindow(
+    input.shaderFile,
+    input.matrixNumRows,
+    input.stepsLength,
+    input.playhead ?? 0,
+  );
+  const slots = window.slots;
 
   let layoutMode = getLayoutModeFromShader(input.shaderFile);
-  if (meta.layoutMode === 'horizontal_32' && meta.supportsStepsLength) {
-    layoutMode = stepsLength === 64 ? LAYOUT_MODES.HORIZONTAL_64 : LAYOUT_MODES.HORIZONTAL_32;
-  }
-
-  const stepsPerPage =
-    layoutMode === LAYOUT_MODES.HORIZONTAL_64 ? 64
-      : layoutMode === LAYOUT_MODES.HORIZONTAL_32 ? stepsLength
-        : input.matrixNumRows;
-
-  const isHorizontal =
-    layoutMode === LAYOUT_MODES.HORIZONTAL_32 || layoutMode === LAYOUT_MODES.HORIZONTAL_64;
-
-  let overlayVisibleSteps: number;
-  let uniformRows: number;
-
+  const isHorizontal = layoutMode !== LAYOUT_MODES.CIRCULAR;
   if (isHorizontal) {
-    overlayVisibleSteps = stepsPerPage;
-    uniformRows = input.matrixNumRows;
-  } else if (usesStepsDrivenVisibleRows(input.shaderFile)) {
-    overlayVisibleSteps = Math.min(stepsLength, input.matrixNumRows);
-    uniformRows = overlayVisibleSteps;
-  } else {
-    overlayVisibleSteps = input.matrixNumRows;
-    uniformRows = input.matrixNumRows;
+    // The GLSL only distinguishes horizontal from circular (u_rows carries the page size);
+    // HORIZONTAL_64 is kept for the 64-slot page so existing debug readers stay meaningful.
+    layoutMode = slots === 64 ? LAYOUT_MODES.HORIZONTAL_64 : LAYOUT_MODES.HORIZONTAL_32;
   }
-
-  const overlayTotalInstances = overlayVisibleSteps * input.numChannels;
 
   let horizontal: OverlayHorizontalMetrics | null = null;
   if (isHorizontal) {
@@ -87,7 +100,7 @@ export function resolveOverlayLayout(input: OverlayLayoutInput): ResolvedOverlay
     const metrics = calculateHorizontalCellSize(
       input.canvasWidth,
       input.canvasHeight,
-      overlayVisibleSteps,
+      slots,
       input.numChannels,
       hasHeaderRow,
     );
@@ -103,23 +116,14 @@ export function resolveOverlayLayout(input: OverlayLayoutInput): ResolvedOverlay
 
   return {
     layoutMode,
-    stepsPerPage,
-    overlayVisibleSteps,
-    overlayTotalInstances,
-    uniformRows,
+    layoutLabel: isHorizontal ? `${slots}-STEP` : 'CIRCULAR',
+    stepsPerPage: slots,
+    overlayVisibleSteps: slots,
+    overlayTotalInstances: slots * input.numChannels,
+    uniformRows: slots,
+    rowOffset: window.start,
+    localPlayhead: window.localPlayhead,
+    window,
     horizontal,
   };
-}
-
-/** WebGPU draw instance row count (horizontal shaders draw full matrix; circular may cap). */
-export function resolveWebGpuVisibleRows(
-  shaderFile: string,
-  matrixNumRows: number,
-  stepsLength?: number,
-): number {
-  const steps = stepsLength ?? 32;
-  if (steps > 0 && usesStepsDrivenVisibleRows(shaderFile)) {
-    return Math.min(steps, matrixNumRows);
-  }
-  return matrixNumRows;
 }

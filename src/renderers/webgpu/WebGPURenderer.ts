@@ -19,6 +19,7 @@ import {
 } from '../../../utils/shaderVersion';
 import { getShaderMeta, getLiteRecommendedShader } from '../../../utils/shaderRegistry';
 import { alignTo, DEFAULT_ROWS, DEFAULT_CHANNELS } from '../../../utils/gpuPacking';
+import { displayWindowKey, type DisplayRowWindow } from '../../../utils/displaySteps';
 import {
   initNoteDurationCompute,
   disposeNoteDurationCompute,
@@ -72,6 +73,7 @@ import {
 } from './matrixBuffers';
 import {
   renderWebGPUFrame,
+  resolveFrameDisplayWindow,
   PATTERN_PASS_LABEL,
   type FrameDrawScratch,
   type FrameDrawState,
@@ -136,6 +138,9 @@ interface BuiltShaderPipelines {
 /** Max distinct patterns to keep GPU buffers resident for (see WebGPURenderer.cellsCache). */
 const CELLS_CACHE_LIMIT = 12;
 
+/** Bytes per packed cell (PackedA + PackedB u32s) — the row stride of the cells buffer. */
+const CELL_BYTES = 8;
+
 /**
  * Key of a packed-cells GPU buffer in the renderer's LRU. It includes the matrix's edit revision:
  * an edit keeps the pattern index, rows and channels, so without it the cache handed back the
@@ -161,7 +166,16 @@ export class WebGPURenderer {
   private hdrPipeline: GPURenderPipeline | null = null;
   private bindGroup: GPUBindGroup | null = null;
   private uniformBuffer: GPUBuffer | null = null;
+  /** The cells the main bind group reads: `patternCellsBuffer`, or its display-steps page. */
   private cellsBuffer: GPUBuffer | null = null;
+  /** Packed cells of the whole current pattern (durations/sustain computed over all its rows). */
+  private patternCellsBuffer: GPUBuffer | null = null;
+  /** Bumped whenever `patternCellsBuffer` is replaced: the page copy keys on it (pool buffers are recycled). */
+  private patternCellsGeneration = 0;
+  /** Page-sized copy of `patternCellsBuffer`'s rows, bound while the window is a strict sub-range. */
+  private windowCellsBuffer: GPUBuffer | null = null;
+  /** `${generation}|${window}|${channels}` of what `windowCellsBuffer` holds. */
+  private windowCellsKey = '';
   private rowFlagsBuffer: GPUBuffer | null = null;
   private channelsBuffer: GPUBuffer | null = null;
   private layoutType: LayoutType = 'standard';
@@ -451,6 +465,71 @@ export class WebGPURenderer {
     this.bezelBindGroup = device.createBindGroup({ layout: this.bezelBindLayout, entries });
   }
 
+  /** A new packed-pattern buffer: bind it whole until syncDisplayWindow picks the page. */
+  private setPatternCells(buffer: GPUBuffer): void {
+    this.patternCellsBuffer = buffer;
+    this.patternCellsGeneration += 1;
+    this.cellsBuffer = buffer;
+  }
+
+  /**
+   * Bind the display-steps window (utils/displaySteps.ts) for this frame. The whole pattern
+   * stays packed in `patternCellsBuffer` (cached per pattern, every note's duration and
+   * sustain computed over all of its rows), so a page never truncates a note that started
+   * on the previous one. When the window is a strict sub-range of the pattern its rows are
+   * copied into a page-sized buffer — one GPU copy, only when the page, pattern or slot
+   * count changes — and that buffer is bound; slots past the pattern's end are zeroed.
+   * Shaders index cells from 0, so they draw the page with no WGSL change.
+   */
+  private syncDisplayWindow(params: WebGPURenderParams): DisplayRowWindow {
+    const window = resolveFrameDisplayWindow(this.shaderFile, params);
+    const device = this.device;
+    const pool = this.pool;
+    const source = this.patternCellsBuffer;
+    if (!device || !pool || pool.isDisposed || !source || !pool.isAlive(source)) return window;
+
+    const numRows = params.matrix?.numRows ?? DEFAULT_ROWS;
+    const rawChannels = params.matrix?.numChannels ?? DEFAULT_CHANNELS;
+    const numChannels = params.padTopChannel ? rawChannels + 1 : rawChannels;
+    let target = source;
+    if (numChannels > 0 && (window.start > 0 || window.slots < numRows)) {
+      const rowBytes = numChannels * CELL_BYTES;
+      const bytes = window.slots * rowBytes;
+      let windowBuffer = this.windowCellsBuffer;
+      if (!windowBuffer || !pool.isAlive(windowBuffer) || windowBuffer.size !== bytes) {
+        pool.destroyTracked(windowBuffer);
+        windowBuffer = pool.track(
+          device.createBuffer({
+            label: 'cells-display-window',
+            size: bytes,
+            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+          }),
+          'matrix',
+        );
+        this.windowCellsBuffer = windowBuffer;
+        this.windowCellsKey = '';
+      }
+      const key = `${this.patternCellsGeneration}|${displayWindowKey(window)}|${numChannels}`;
+      if (this.windowCellsKey !== key) {
+        const srcOffset = window.start * rowBytes;
+        // The matrix in params can briefly run ahead of the packed buffer (updateMatrix has
+        // not swapped it yet): never read past the source — that slice is zeroed instead.
+        const copyBytes = Math.max(0, Math.min(window.filled * rowBytes, source.size - srcOffset));
+        const encoder = device.createCommandEncoder({ label: 'cells-display-window' });
+        if (copyBytes > 0) encoder.copyBufferToBuffer(source, srcOffset, windowBuffer, 0, copyBytes);
+        if (copyBytes < bytes) encoder.clearBuffer(windowBuffer, copyBytes, bytes - copyBytes);
+        device.queue.submit([encoder.finish()]);
+        this.windowCellsKey = key;
+      }
+      target = windowBuffer;
+    }
+    if (this.cellsBuffer !== target) {
+      this.cellsBuffer = target;
+      this.refreshBindGroup();
+    }
+    return window;
+  }
+
   releaseShaderResources(): void {
     this.renderGeneration = this.lifecycle.bump();
     this.bindGroup = null;
@@ -469,8 +548,8 @@ export class WebGPURenderer {
     const pool = this.pool;
     if (pool && !pool.isDisposed) {
       this.cellsCache.clear();
-      if (this.cellsBuffer) {
-        pool.releaseBuffer('cells', this.cellsBuffer, CELLS_USAGE);
+      if (this.patternCellsBuffer) {
+        pool.releaseBuffer('cells', this.patternCellsBuffer, CELLS_USAGE);
       }
       if (this.rowFlagsBuffer) {
         pool.releaseBuffer('rowFlags', this.rowFlagsBuffer, CELLS_USAGE);
@@ -483,6 +562,11 @@ export class WebGPURenderer {
     }
 
     this.cellsBuffer = null;
+    this.patternCellsBuffer = null;
+    this.patternCellsGeneration += 1;
+    // Tracked in the 'matrix' scope: disposeScope above destroyed it.
+    this.windowCellsBuffer = null;
+    this.windowCellsKey = '';
     this.lastCellsKey = '';
     this.uniformBuffer = null;
     this.rowFlagsBuffer = null;
@@ -958,7 +1042,7 @@ export class WebGPURenderer {
         }));
       },
     });
-    this.cellsBuffer = buffer;
+    this.setPatternCells(buffer);
 
     const extState = this.extendedState;
     uploadExtendedBuffers({
@@ -1019,7 +1103,7 @@ export class WebGPURenderer {
     if (numChannels <= 0) return;
     const numRows = matrix?.numRows ?? DEFAULT_ROWS;
     const cellsKey = patternCellsCacheKey(matrix, numRows, numChannels);
-    if (this.cellsBuffer && this.lastCellsKey === cellsKey) {
+    if (this.patternCellsBuffer && this.lastCellsKey === cellsKey) {
       return;
     }
 
@@ -1060,10 +1144,10 @@ export class WebGPURenderer {
       timings = uploaded.timings;
       this.cellsCache.set(cellsKey, { buffer, timings: uploaded.timings });
     }
-    this.cellsBuffer = buffer;
+    this.setPatternCells(buffer);
     this.lastCellsKey = cellsKey;
 
-    assertCellsBufferSize(this.cellsBuffer, numRows, numChannels);
+    assertCellsBufferSize(buffer, numRows, numChannels);
 
     const extState = this.extendedState;
     uploadExtendedBuffers({
@@ -1138,6 +1222,8 @@ export class WebGPURenderer {
     // Before the frame snapshot: swap the spectrum placeholder for the live
     // compute buffer the moment it exists (and back if it goes away).
     this.syncSpectrumBinding();
+    // ...and bind the display-steps page the playhead is on (a GPU copy on a page flip only).
+    const displayWindow = this.syncDisplayWindow(params);
 
     const frameState: FrameDrawState = {
       pipeline: this.pipeline,
@@ -1180,6 +1266,7 @@ export class WebGPURenderer {
       oscTextureRef: this.deps.oscTextureRef,
       computeAnalysis: this.computeAnalysis,
       timestamps: this.timestamps,
+      displayWindow,
       onRefreshBindGroup: () => {
         this.instrumentPaletteTexture = frameState.instrumentPaletteTexture;
         // updateVideoTexture just destroyed the 1x1 placeholder and made real texture resources. Rebind from

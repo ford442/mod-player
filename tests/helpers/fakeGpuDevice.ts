@@ -31,8 +31,10 @@ export type RecordedOp =
   | { op: 'beginRenderPass'; target: FakeTexture | null }
   | { op: 'setPipeline'; pipeline: unknown }
   | { op: 'setBindGroup'; group: FakeBindGroup }
-  | { op: 'draw' }
-  | { op: 'end' };
+  | { op: 'draw'; vertexCount?: number; instanceCount?: number }
+  | { op: 'end' }
+  | { op: 'copyBufferToBuffer'; src: FakeBuffer; srcOffset: number; dst: FakeBuffer; dstOffset: number; size: number }
+  | { op: 'clearBuffer'; buffer: FakeBuffer; offset: number; size: number };
 
 export interface FakeDeviceOptions {
   /** Return WGSL compile errors for a module; empty = compiles. */
@@ -68,7 +70,11 @@ export function createFakeDevice(options: FakeDeviceOptions = {}) {
   const passEncoder = {
     setPipeline: (pipeline: unknown) => ops.push({ op: 'setPipeline', pipeline }),
     setBindGroup: (_i: number, group: FakeBindGroup) => ops.push({ op: 'setBindGroup', group }),
-    draw: () => ops.push({ op: 'draw' }),
+    draw: (vertexCount?: number, instanceCount?: number) => ops.push({
+      op: 'draw',
+      ...(vertexCount !== undefined ? { vertexCount } : {}),
+      ...(instanceCount !== undefined ? { instanceCount } : {}),
+    }),
     end: () => ops.push({ op: 'end' }),
   };
 
@@ -120,6 +126,10 @@ export function createFakeDevice(options: FakeDeviceOptions = {}) {
         ops.push({ op: 'beginRenderPass', target: view?.texture ?? null });
         return passEncoder;
       },
+      copyBufferToBuffer: (src: FakeBuffer, srcOffset: number, dst: FakeBuffer, dstOffset: number, size: number) =>
+        ops.push({ op: 'copyBufferToBuffer', src, srcOffset, dst, dstOffset, size }),
+      clearBuffer: (buffer: FakeBuffer, offset = 0, size?: number) =>
+        ops.push({ op: 'clearBuffer', buffer, offset, size: size ?? buffer.size - offset }),
       finish: () => ({}),
     }),
     addEventListener: () => {},
