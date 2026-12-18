@@ -24,7 +24,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "lib")]
 
 from deploy_plan import exact_pass_files, live_mismatches, pad_for_server  # noqa: E402
-from restore_plan import SnapshotError, open_snapshot, plan_restore, stage, write_snapshot  # noqa: E402
+from restore_plan import (  # noqa: E402
+    SnapshotError,
+    check_profile,
+    open_snapshot,
+    plan_restore,
+    stage,
+    within,
+    write_snapshot,
+)
 
 
 def restore(tree: Path, *, site: str, dry_run: bool) -> bool:
@@ -38,7 +46,12 @@ def restore(tree: Path, *, site: str, dry_run: bool) -> bool:
     if not sizes:
         print("ERROR: could not list the live files; nothing uploaded")
         return False
-    plan = plan_restore(tree, sizes, lambda rel: deploy.polite_get(f"{base}/{rel}"))
+    def live() -> object:
+        # A fresh budget each for planning and verifying. Unread while planning = treated as changed and uploaded.
+        return within(time.monotonic() + deploy.VERIFY_BUDGET_SECONDS, time.monotonic,
+                      lambda rel: deploy.polite_get(f"{base}/{rel}"))
+
+    plan = plan_restore(tree, sizes, live())
     print(f"{len(plan)} file(s) to restore on {host} ({len(exact_pass_files(plan))} need the two-pass upload)")
     for rel, action in sorted(plan.items()):
         print(f"  {action:6} {rel}")
@@ -70,7 +83,7 @@ def restore(tree: Path, *, site: str, dry_run: bool) -> bool:
             return False
 
     files = sorted(p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file())
-    bad = live_mismatches(tree, files, lambda rel: deploy.polite_get(f"{base}/{rel}"))
+    bad = live_mismatches(tree, files, live())
     probes = probe_live_coi(host)
     print_probe(probes)
     print(f"\nRestore took {time.monotonic() - started:.0f} s; {len(files) - len(bad)}/{len(files)} files match "
@@ -102,6 +115,7 @@ def main() -> int:
             tree.mkdir()
             root = open_snapshot(args.source, Path(scratch) / "unpacked")
             stage(root, tree, args.source.name)
+            check_profile(tree, args.site)
             print(f"Snapshot {args.source} verified")
             return 0 if restore(tree, site=args.site, dry_run=args.dry_run) else 1
     except SnapshotError as exc:

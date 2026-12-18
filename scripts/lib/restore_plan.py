@@ -13,7 +13,7 @@ import tarfile
 from pathlib import Path
 from typing import Callable, Mapping, Optional
 
-from deploy_plan import is_content_hashed, sha256_file
+from deploy_plan import PROFILES_BY_SITE, is_content_hashed, load_version, sha256_file
 
 SUMS_NAME = "SHA256SUMS"
 FILES_DIR = "files"
@@ -101,6 +101,18 @@ def stage(root: Path, dest: Path, label: str) -> list[str]:
         marker = {"sha": UNKNOWN_SHA, "profile": "public", "base": "/xm-player/", "restoredFrom": label}
         (dest / "version.json").write_text(json.dumps(marker) + "\n", encoding="utf-8")
     return list_files(dest)
+
+
+def check_profile(tree: Path, site: str) -> None:
+    """Same rule as a deploy: go.1ink.us only ever gets the public build."""
+    profile = (load_version(tree) or {}).get("profile")
+    if profile not in PROFILES_BY_SITE[site]:
+        raise SnapshotError(f"snapshot is a {profile!r} build; site '{site}' accepts {', '.join(PROFILES_BY_SITE[site])}")
+
+
+def within(deadline: float, clock: Callable[[], float], fetch: Callable[[str], Optional[bytes]]) -> Callable[[str], Optional[bytes]]:
+    """`fetch` until `deadline`, then "unreadable": a stalled host must not stall a rollback file by file."""
+    return lambda rel: None if clock() > deadline else fetch(rel)
 
 
 def plan_restore(

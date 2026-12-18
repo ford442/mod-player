@@ -85,7 +85,7 @@ export async function startPolicyServer({ root, port = 0, host = '127.0.0.1' }) 
       ...override?.(pathname),
     };
     if (req.headers['if-none-match'] === etag) {
-      res.writeHead(304, { ...isolation, 'Cache-Control': cacheControl, ETag: etag }).end();
+      res.writeHead(304, { ...isolation, 'Cache-Control': cacheControl, ETag: etag, ...override?.(pathname) }).end();
       return record(304, cacheControl);
     }
     const type = headers['Content-Type'];

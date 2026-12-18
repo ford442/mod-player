@@ -48,6 +48,7 @@ const oldHeaders = (pathname) => ({
   'Cache-Control': /(\/|\.html)$/.test(pathname) ? 'max-age=2' : 'max-age=172800',
 });
 const server = await startPolicyServer({ root: roots.old });
+server.setRoot(roots.old, oldHeaders);
 const url = `${server.origin}/xm-player/`;
 const { executablePath, channel } = resolvePlaywrightBrowser(chromium);
 
@@ -119,7 +120,9 @@ try {
     // it; fail only if it holds something the new build would read (caches.match searches every cache) and that
     // could be stale: a shell file, or an unhashed one.
     const left = await page.evaluate(async () =>
-      (await (await caches.open('mod-player-v5')).keys()).map((r) => r.url.split('/xm-player/').pop()),
+      (await caches.has('mod-player-v5'))
+        ? (await (await caches.open('mod-player-v5')).keys()).map((r) => r.url.split('/xm-player/').pop())
+        : [],
     );
     const risky = left.filter((u) => !/[?&]v=[0-9a-f]+|assets\/.+-[\w-]{8}\.\w+$|^libmpt\/|\.(mod|xm|s3m|it|mptm)$/i.test(u));
     check('nothing stale is left in the old cache', risky.length === 0, s.caches.includes('mod-player-v5') || left.length ? `v5 holds: ${left.join(', ') || '(empty)'}` : 'v5 deleted');

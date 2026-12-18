@@ -52,18 +52,22 @@ byte-identical to `dist/`. A live site it cannot read counts as a failure (exit 
 
 Build once, archive that build, upload that build, so the archive on the GitHub release is what is live.
 
+First fill in the commit SHA and every "not verified" line of `docs/releases/v1.0.0.md`, and save a copy outside
+the checkout (the SHA is not known until the tag exists). Run the block as one script, so a failure stops it.
+
 ```bash
-git switch --detach v1.0.0 && git status --porcelain        # must print nothing
+set -euo pipefail
+git switch --detach v1.0.0 && test -z "$(git status --porcelain)"
 rm -rf node_modules dist && npm ci && npm run preflight
 npm run build:go:verify
 python3 scripts/restore.py --pack dist --out ../xm-player-v1.0.0-go.tar.gz && sha256sum ../xm-player-v1.0.0-go.tar.gz
 npm run deploy:go:upload-only                               # uploads this dist/; does not rebuild
 BASE_URL=https://go.1ink.us/xm-player/ EXPECT_SHA=$(git rev-parse 'v1.0.0^{commit}') npm run smoke:release
-gh release create v1.0.0 --verify-tag -F docs/releases/v1.0.0.md ../xm-player-v1.0.0-go.tar.gz
+gh release create v1.0.0 --verify-tag -F ../release-notes-v1.0.0.md ../xm-player-v1.0.0-go.tar.gz
 ```
 
 To rehearse on staging, pack a `build:xm-player` build the same way, or build public and use
-`python3 deploy.py --profile public --no-build`.
+`python3 deploy.py --site test --profile public --no-build`.
 
 ## Rollback
 
@@ -74,7 +78,8 @@ profile in `version.json` that a redeploy of the same archive does not fix.
 
 Before every production deploy, have the archive of what is live now (the previous release's asset, or a snapshot)
 and check it: `python3 scripts/restore.py --site go --from <archive> --dry-run` should plan only `.htaccess`
-(it cannot be read back) and, for the 2026-09-07 snapshot, the `version.json` marker.
+(it cannot be read back), plus `index.html` for a release archive (a deploy stamps the uploaded copy) or the
+`version.json` marker for the 2026-09-07 snapshot.
 
 ```bash
 python3 scripts/restore.py --site go --from <archive>       # verifies checksums, uploads, compares live bytes

@@ -13,9 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from restore_plan import (  # noqa: E402
     UNKNOWN_SHA,
     SnapshotError,
+    check_profile,
     open_snapshot,
     plan_restore,
     stage,
+    within,
     write_snapshot,
 )
 
@@ -53,6 +55,20 @@ class RestoreTest(unittest.TestCase):
         tree = self.staged()
         self.assertEqual(json.loads((tree / "version.json").read_text())["sha"], UNKNOWN_SHA)
         self.assertFalse((tree / ".deploy-inventory.json").exists())
+
+    def test_a_test_profile_build_never_goes_to_production(self):
+        tree = make_tree(self.tmp / "dev", {"version.json": b'{"profile": "test"}'})
+        check_profile(tree, "test")
+        with self.assertRaisesRegex(SnapshotError, "'test' build"):
+            check_profile(tree, "go")
+        check_profile(self.staged(), "go")  # the pre-version.json marker counts as public
+
+    def test_live_reads_stop_at_the_deadline(self):
+        now = [0.0]
+        read = within(10.0, lambda: now[0], lambda rel: b"live")
+        self.assertEqual(read("a"), b"live")
+        now[0] = 11.0
+        self.assertIsNone(read("a"))
 
     def test_a_tampered_snapshot_is_refused(self):
         root = open_snapshot(self.archive, self.tmp / "unpacked")

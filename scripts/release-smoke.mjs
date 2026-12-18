@@ -99,7 +99,7 @@ async function run(browser, viewport) {
     const dirtyOk = process.env.ALLOW_DIRTY === '1';
     check(`${size}: version.json is the expected commit`, seen.version.sha === EXPECT_SHA && (dirtyOk || seen.version.dirty === false), `${seen.version.sha} dirty=${seen.version.dirty}`);
     check(`${size}: profile is ${EXPECT_PROFILE}`, seen.version.profile === EXPECT_PROFILE, seen.version.profile);
-    check(`${size}: the running page is that commit`, seen.meta?.replace(/-dirty$/, '') === EXPECT_SHA, seen.meta);
+    check(`${size}: the running page is that commit`, (dirtyOk ? seen.meta?.replace(/-dirty$/, '') : seen.meta) === EXPECT_SHA, seen.meta);
     check(`${size}: crossOriginIsolated`, seen.isolated === true);
     check(`${size}: no horizontal scroll`, seen.scrollWidth <= seen.clientWidth, `${seen.scrollWidth} <= ${seen.clientWidth}`);
 
