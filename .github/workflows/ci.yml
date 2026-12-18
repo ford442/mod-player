@@ -116,7 +116,8 @@ jobs:
 
       - name: Serve dist/ under /xm-player/ and check every referenced asset
         run: |
-          npm run preview -- --port 4173 --host 127.0.0.1 &
+          # Without the base, preview answers every /xm-player/assets/ request with its index.html fallback.
+          VITE_APP_BASE_PATH=/xm-player/ npm run preview -- --port 4173 --host 127.0.0.1 &
           PID=$!
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:4173/xm-player/ >/dev/null; then break; fi
@@ -124,6 +125,7 @@ jobs:
           done
           status=0
           node scripts/check-served-assets.mjs http://127.0.0.1:4173/xm-player/ || status=$?
+          BASE_URL=http://127.0.0.1:4173/xm-player/ EXPECT_PROFILE=${{ matrix.profile }} npm run smoke:release || status=$?
           kill $PID 2>/dev/null || true
           exit $status
 
