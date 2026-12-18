@@ -47,7 +47,10 @@
  * showChannelInvertButton – HTML invert toggle overlay
  * circularRowPaging   – page rows by numRows (v0.46 overlay parity)
  * polarOuterRadiusFactor – ring outer radius × minDim
- * stepsDrivenVisibleRows – cap visible rows with stepsLength (v0.50+)
+ * displayStepsPaging  – draw min(stepsLength, numRows) row slots and page longer
+ *                       patterns with the playhead (utils/displaySteps.ts); false =
+ *                       the shader keeps its own row view and ignores the setting
+ *                       (v0.43 / v0.44 scroll 32 rows, v0.23 draws no row grid)
  * cellSizeMode        – how to compute cellW/cellH for uniforms
  * uiExtraInstances    – extra draw instances (embedded UI quads)
  * nightModeBezel      – v0.35 night-mode bezel color path
@@ -161,7 +164,14 @@ export interface ShaderMeta {
   showChannelInvertButton: boolean;
   circularRowPaging: boolean;
   polarOuterRadiusFactor: number;
-  stepsDrivenVisibleRows: boolean;
+  /**
+   * The user's display-steps setting applies (utils/displaySteps.ts): the renderers
+   * hand the shader a row window — `numRows` = min(steps, pattern rows) slots, the
+   * cells of the page the playhead is on, a page-relative playhead. False for shaders
+   * with their own row view (v0.43 / v0.44 scroll 32 rows; v0.23 draws one full-screen
+   * quad): they always get the whole pattern.
+   */
+  displayStepsPaging: boolean;
   cellSizeMode: CellSizeMode;
   uiExtraInstances: number;
   nightModeBezel: boolean;
@@ -208,7 +218,7 @@ function circularLed(overrides: Partial<ShaderMeta> = {}): ShaderMeta {
     showChannelInvertButton: false,
     circularRowPaging: false,
     polarOuterRadiusFactor: DEFAULT_POLAR_OUTER,
-    stepsDrivenVisibleRows: false,
+    displayStepsPaging: true,
     cellSizeMode: 'gridRect',
     uiExtraInstances: 0,
     nightModeBezel: false,
@@ -247,7 +257,7 @@ function horizontalPanel(overrides: Partial<ShaderMeta> = {}): ShaderMeta {
     showChannelInvertButton: false,
     circularRowPaging: false,
     polarOuterRadiusFactor: DEFAULT_POLAR_OUTER,
-    stepsDrivenVisibleRows: false,
+    displayStepsPaging: true,
     cellSizeMode: 'gridRect',
     uiExtraInstances: 0,
     nightModeBezel: false,
@@ -297,7 +307,7 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     showChannelInvertButton: false,
     circularRowPaging: false,
     polarOuterRadiusFactor: DEFAULT_POLAR_OUTER,
-    stepsDrivenVisibleRows: false,
+    displayStepsPaging: false, // one full-screen quad, no row grid
     cellSizeMode: 'props',
     uiExtraInstances: 0,
     nightModeBezel: false,
@@ -332,7 +342,7 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     showChannelInvertButton: false,
     circularRowPaging: false,
     polarOuterRadiusFactor: DEFAULT_POLAR_OUTER,
-    stepsDrivenVisibleRows: false,
+    displayStepsPaging: true,
     cellSizeMode: 'fullCanvas',
     uiExtraInstances: 0,
     nightModeBezel: false,
@@ -367,7 +377,7 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     showChannelInvertButton: false,
     circularRowPaging: false,
     polarOuterRadiusFactor: DEFAULT_POLAR_OUTER,
-    stepsDrivenVisibleRows: false,
+    displayStepsPaging: true,
     cellSizeMode: 'props',
     uiExtraInstances: 0,
     nightModeBezel: false,
@@ -402,7 +412,7 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     showChannelInvertButton: false,
     circularRowPaging: false,
     polarOuterRadiusFactor: DEFAULT_POLAR_OUTER,
-    stepsDrivenVisibleRows: false,
+    displayStepsPaging: true,
     cellSizeMode: 'props',
     uiExtraInstances: 0,
     nightModeBezel: false,
@@ -437,7 +447,7 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     showChannelInvertButton: true,
     circularRowPaging: false,
     polarOuterRadiusFactor: DEFAULT_POLAR_OUTER,
-    stepsDrivenVisibleRows: false,
+    displayStepsPaging: true,
     cellSizeMode: 'props',
     uiExtraInstances: 0,
     nightModeBezel: true,
@@ -498,13 +508,16 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
   }),
 
   // ── v0.43/v0.44 — horizontal, single-pass frosted ────────────────────────
+  // Both scroll a fixed 32-row tracker view around the playhead: no display-steps paging.
   'patternv0.43.wgsl': horizontalPanel({
     hitTestProfile: 'square-ui',
     showChannelInvertButton: true,
+    displayStepsPaging: false,
   }),
   'patternv0.44.wgsl': horizontalPanel({
     hitTestProfile: 'square-ui',
     showChannelInvertButton: true,
+    displayStepsPaging: false,
   }),
 
   // ── v0.45 family — circular LED shaders ──────────────────────────────────
@@ -529,16 +542,13 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
   // ── v0.50/v0.51 — three-emitter LED ──────────────────────────────────────
   'patternv0.50.wgsl': circularLed({
     bloomProfile: 'three-emitter',
-    stepsDrivenVisibleRows: true,
   }),
   'patternv0.50b.wgsl': circularLed({
     webglHybrid: true,
     bloomProfile: 'three-emitter',
-    stepsDrivenVisibleRows: true,
   }),
   'patternv0.51.wgsl': circularLed({
     bloomProfile: 'three-emitter',
-    stepsDrivenVisibleRows: true,
   }),
 
   // ── v0.55 — three-emitter LED + oscilloscope trace ────────────────────────
@@ -546,31 +556,26 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     bloomProfile: 'three-emitter-osc',
     oscilloscope: true,
     usesGpuSpectrum: true,
-    stepsDrivenVisibleRows: true,
   }),
 
   // ── v0.52/v0.53/v0.54 — Night dark-theme circular three-emitter LED trio ───
   'patternv0.52.wgsl': circularLed({
     bloomProfile: 'three-emitter',
     instrumentPalette: true,
-    stepsDrivenVisibleRows: true,
   }),
   'patternv0.53.wgsl': circularLed({
     bloomProfile: 'three-emitter',
     instrumentPalette: true,
-    stepsDrivenVisibleRows: true,
   }),
   'patternv0.54.wgsl': circularLed({
     bloomProfile: 'three-emitter',
     instrumentPalette: true,
-    stepsDrivenVisibleRows: true,
   }),
 
   // ── v0.56 — three-emitter LED + per-instrument palette ────────────────────
   'patternv0.56.wgsl': circularLed({
     bloomProfile: 'three-emitter',
     instrumentPalette: true,
-    stepsDrivenVisibleRows: true,
   }),
 
   // ── v0.59 — instrument palette + selection highlight (slot 33) ─────────────
@@ -579,13 +584,11 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     instrumentPalette: true,
     instrumentHighlight: true,
     supportsReducedMotion: false,
-    stepsDrivenVisibleRows: true,
   }),
 
   // ── v0.57 — three-emitter LED + per-step volume/velocity reactivity ───────
   'patternv0.57.wgsl': circularLed({
     bloomProfile: 'three-emitter',
-    stepsDrivenVisibleRows: true,
   }),
 
   // ── v0.58 — audio-reactive chassis (SAB bands → bezel + bloom) ────────────
@@ -595,7 +598,6 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
   'patternv0.58.wgsl': circularLed({
     bloomProfile: 'three-emitter',
     hdrOutput: true,
-    stepsDrivenVisibleRows: true,
     audioReactive: true,
     usesGpuSpectrum: true,
     background: 'bezel_audio.wgsl',
@@ -610,7 +612,6 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     instrumentPalette: true,
     instrumentHighlight: true,
     supportsReducedMotion: false,
-    stepsDrivenVisibleRows: true,
     usesGpuSpectrum: true,
     spectrumBuffer: true,
     background: 'bezel_spectrum.wgsl',
@@ -625,7 +626,6 @@ export const SHADER_REGISTRY: Readonly<Record<string, ShaderMeta>> = {
     instrumentPalette: true,
     instrumentHighlight: true,
     supportsReducedMotion: false,
-    stepsDrivenVisibleRows: true,
     usesGpuSpectrum: true,
     spectrumBuffer: true,
     fxUniforms: true,

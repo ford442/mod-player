@@ -277,7 +277,7 @@ export class WebGL2PatternRenderer {
       stateTexture,
       capTexture,
       uniforms: collectUniforms(gl, program, [
-        'u_resolution', 'u_cellSize', 'u_offset', 'u_cols', 'u_rows', 'u_playhead',
+        'u_resolution', 'u_cellSize', 'u_offset', 'u_cols', 'u_rows', 'u_playhead', 'u_rowOffset',
         'u_layoutMode', 'u_invertChannels', 'u_cellData', 'u_channelState',
         'u_capTexture', 'u_bloomIntensity', 'u_timeSec', 'u_innerRadius', 'u_outerRadius',
         'u_debugMode',
@@ -351,7 +351,7 @@ export class WebGL2PatternRenderer {
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    const layoutMode = resolveOverlayLayout({
+    const { layoutMode, layoutLabel: layoutModeName } = resolveOverlayLayout({
       shaderFile: this.shaderFile,
       canvasWidth: canvas.width,
       canvasHeight: canvas.height,
@@ -361,9 +361,7 @@ export class WebGL2PatternRenderer {
         : (params.matrix?.numChannels ?? DEFAULT_CHANNELS),
       padTopChannel,
       stepsLength: params.stepsLength,
-    }).layoutMode;
-    const layoutModeName = layoutMode === LAYOUT_MODES.HORIZONTAL_32 ? '32-STEP'
-      : layoutMode === LAYOUT_MODES.HORIZONTAL_64 ? '64-STEP' : 'CIRCULAR';
+    });
 
     this.drawChassis(gl, params, layoutMode, uniformVals);
     this.drawPattern(gl, params, padTopChannel, layoutMode, layoutModeName, uniformVals, errors);
@@ -482,6 +480,7 @@ export class WebGL2PatternRenderer {
     gl.useProgram(res.program);
     gl.bindVertexArray(res.vao);
 
+    const livePlayhead = this.resolvePlayhead(params);
     const overlayLayout = resolveOverlayLayout({
       shaderFile: this.shaderFile,
       canvasWidth: canvas.width,
@@ -490,11 +489,13 @@ export class WebGL2PatternRenderer {
       numChannels: cols,
       padTopChannel,
       stepsLength: params.stepsLength,
+      playhead: livePlayhead,
     });
-    // layoutMode passed from render() matches overlayLayout.layoutMode
-
-    const livePlayhead = this.resolvePlayhead(params);
-    uniformVals['u_playhead'] = livePlayhead.toFixed(2);
+    // layoutMode passed from render() matches overlayLayout.layoutMode. The display-steps
+    // page: u_playhead is relative to its first row (u_rowOffset).
+    const pagePlayhead = overlayLayout.localPlayhead;
+    uniformVals['u_playhead'] = pagePlayhead.toFixed(2);
+    uniformVals['u_rowOffset'] = overlayLayout.rowOffset;
 
     let effectiveCellW = params.cellWidth;
     let effectiveCellH = params.cellHeight;
@@ -514,7 +515,8 @@ export class WebGL2PatternRenderer {
     if (u.u_resolution) gl.uniform2f(u.u_resolution, canvas.width, canvas.height);
     if (u.u_cols) gl.uniform1f(u.u_cols, cols);
     if (u.u_rows) gl.uniform1f(u.u_rows, overlayLayout.uniformRows);
-    if (u.u_playhead) gl.uniform1f(u.u_playhead, livePlayhead);
+    if (u.u_playhead) gl.uniform1f(u.u_playhead, pagePlayhead);
+    if (u.u_rowOffset) gl.uniform1f(u.u_rowOffset, overlayLayout.rowOffset);
     if (u.u_invertChannels) gl.uniform1i(u.u_invertChannels, params.invertChannels ? 1 : 0);
     if (u.u_bloomIntensity) gl.uniform1f(u.u_bloomIntensity, params.bloomIntensity ?? 1);
     if (u.u_timeSec) gl.uniform1f(u.u_timeSec, params.timeSec || performance.now() / 1000);

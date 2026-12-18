@@ -36,6 +36,7 @@ export function useAppDerivedState(params: UseAppDerivedStateParams) {
   const hydrateShaderThumbnails = useShaderPrefsStore((s) => s.hydrateShaderThumbnails);
   const paletteMode = useShaderPrefsStore((s) => s.paletteMode);
   const colorPalette = useShaderPrefsStore((s) => s.colorPalette);
+  const stepsLength = useShaderPrefsStore((s) => s.stepsLength);
   const liteMode = usePlayerUiStore((s) => s.liteMode);
   const clearInstrumentSelection = usePlayerUiStore((s) => s.clearInstrumentSelection);
   const isModuleLoaded = usePlayerEngine((s) => s.isModuleLoaded);
@@ -110,12 +111,13 @@ export function useAppDerivedState(params: UseAppDerivedStateParams) {
       palette: paletteMode === 1 ? 'instrument' : 'pitch',
       lite: liteMode ? 1 : 0,
       colorPalette,
+      steps: stepsLength,
     };
     if (moduleSourceUrl) shareState.mod = moduleSourceUrl;
     const media = shareableMediaUrl(mediaItem);
     if (media) shareState.media = media;
     return buildShareUrl(shareState);
-  }, [isModuleLoaded, moduleSourceUrl, shaderFile, moduleOrder, paletteMode, liteMode, colorPalette, mediaItem]);
+  }, [isModuleLoaded, moduleSourceUrl, shaderFile, moduleOrder, paletteMode, liteMode, colorPalette, stepsLength, mediaItem]);
 
   return {
     libraryErrorMessage,

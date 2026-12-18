@@ -31,6 +31,8 @@ import { usePatternRenderLoop } from '../src/renderers/hooks/usePatternRenderLoo
 import { useThrottledDebugInfo } from '../src/renderers/hooks/useThrottledDebugInfo';
 import { useBackendDebugInfo } from '../src/renderers/hooks/useBackendDebugInfo';
 import { registerFaultContext } from '../utils/faultReport';
+import { DEFAULT_DISPLAY_STEPS, type DisplaySteps } from '../utils/displaySteps';
+import { DisplayStepsOverlaySelect } from './DisplayStepsControl';
 
 const DEFAULT_CHANNELS = 4;
 
@@ -82,8 +84,9 @@ interface PatternDisplayProps {
   highlightInstrument?: number;
   instrumentPalette?: Uint8Array;
   chassisDark?: boolean;
-  stepsLength?: 32 | 64;
-  onStepsLengthToggle?: () => void;
+  /** Display steps (utils/displaySteps.ts); uncontrolled (local, default 64) when omitted. */
+  stepsLength?: DisplaySteps;
+  onStepsLengthChange?: (steps: DisplaySteps) => void;
   nightModeEnabled?: boolean;
   nightPreset?: number;
   vignetteStrength?: number;
@@ -145,7 +148,7 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
   highlightInstrument = 0,
   instrumentPalette,
   stepsLength: stepsLengthProp,
-  onStepsLengthToggle,
+  onStepsLengthChange,
   chassisDark = false,
   nightModeEnabled = false,
   nightPreset = 0,
@@ -178,7 +181,7 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
 
   const [localTime, setLocalTime] = useState(0);
   const [invertChannels, setInvertChannels] = useState(false);
-  const [localStepsLength, setLocalStepsLength] = useState<32 | 64>(32);
+  const [localStepsLength, setLocalStepsLength] = useState<DisplaySteps>(DEFAULT_DISPLAY_STEPS);
   const stepsLength = stepsLengthProp ?? localStepsLength;
 
   // Frame loops report debug info every frame; this keeps it in a ref and only
@@ -244,10 +247,6 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
     ...(onPanChange ? { onPanChange } : {}),
     ...(onFileSelected ? { onFileSelected } : {}),
   });
-
-  useEffect(() => {
-    if (!supportsStepsLength(shaderFile)) setLocalStepsLength(32);
-  }, [shaderFile]);
 
   const renderParamsRef = useRef<WebGPURenderParams>({
     matrix, channels, padTopChannel, isPlaying, bpm, timeSec, tickOffset,
@@ -418,19 +417,13 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
         </button>
       )}
 
+      {/* The horizontal step shaders keep their in-canvas control (it also works in stage mode);
+          every paging shader gets the toolbar's DisplayStepsControl. */}
       {supportsStepsLength(shaderFile) && (
-        <button
-          onClick={() => {
-            if (onStepsLengthToggle) {
-              onStepsLengthToggle();
-            } else {
-              setLocalStepsLength(s => s === 32 ? 64 : 32);
-            }
-          }}
-          className="absolute top-2 left-36 px-2 py-1 bg-[#222] text-xs font-mono text-gray-400 border border-[#444] rounded hover:bg-[#333] hover:text-white transition-colors"
-        >
-          [{stepsLength} STEPS]
-        </button>
+        <DisplayStepsOverlaySelect
+          value={stepsLength}
+          onChange={onStepsLengthChange ?? setLocalStepsLength}
+        />
       )}
 
       {useHTML ? (

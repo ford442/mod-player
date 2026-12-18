@@ -28,7 +28,8 @@ import {
 } from '../../../utils/shaderVersion';
 import { FX_BEZEL_UNIFORM_BYTES, FX_UNIFORM_SLOTS, readFxVisual } from '../../../audio/fx/fxVisualState';
 import { GRID_RECT, getPolarRadii } from '../../../utils/geometryConstants';
-import { resolveWebGpuVisibleRows } from '../../../utils/overlayLayout';
+import { resolveShaderDisplayWindow } from '../../../utils/overlayLayout';
+import type { DisplayRowWindow } from '../../../utils/displaySteps';
 import { isV030bTimingDebugEnabled } from '../../../utils/timingDebug';
 import {
   AUDIO_REACTIVE_UNIFORM_BYTES,
@@ -124,8 +125,24 @@ export interface FrameDrawContext {
   computeAnalysis?: ComputeAnalysis | null | undefined;
   /** Optional GPU pass timing, null when the adapter lacks `timestamp-query`. */
   timestamps?: GpuTimestampRecorder | null | undefined;
+  /**
+   * The display-steps row window this frame draws (resolveFrameDisplayWindow). The
+   * renderer resolves it once per frame so the cells it bound and these uniforms agree;
+   * computed here when omitted.
+   */
+  displayWindow?: DisplayRowWindow | undefined;
   onRefreshBindGroup: () => void;
   onDebugInfo: (updater: (prev: DebugInfo) => DebugInfo) => void;
+}
+
+/**
+ * The rows a frame shows (utils/displaySteps.ts): for a paging shader, the
+ * `min(stepsLength, numRows)`-slot page the live playhead is on; otherwise the whole pattern.
+ */
+export function resolveFrameDisplayWindow(shaderFile: string, p: WebGPURenderParams): DisplayRowWindow {
+  const numRows = p.matrix?.numRows ?? DEFAULT_ROWS;
+  const livePlayhead = p.playbackStateRef?.current?.playheadRow ?? p.playheadRow;
+  return resolveShaderDisplayWindow(shaderFile, numRows, p.stepsLength, livePlayhead);
 }
 
 export function renderWebGPUFrame(ctx: FrameDrawContext): void {
@@ -147,6 +164,7 @@ export function renderWebGPUFrame(ctx: FrameDrawContext): void {
     onRefreshBindGroup,
     onDebugInfo,
   } = ctx;
+  const displayWindow = ctx.displayWindow ?? resolveFrameDisplayWindow(shaderFile, p);
 
   if (!state.pipeline || !state.bindGroup || !state.uniformBuffer || !state.cellsBuffer) {
     if (import.meta.env.DEV && state.pipeline && !state.bindGroup) {
@@ -243,16 +261,17 @@ export function renderWebGPUFrame(ctx: FrameDrawContext): void {
   }
 
   if (state.uniformBuffer) {
-    const numRows = p.matrix?.numRows ?? DEFAULT_ROWS;
     const rawChannels = p.matrix?.numChannels ?? DEFAULT_CHANNELS;
     const numChannels = p.padTopChannel ? rawChannels + 1 : rawChannels;
     if (numChannels <= 0) return;
-    const stepsCount = p.stepsLength ?? 32;
-    const visibleRows = resolveWebGpuVisibleRows(shaderFile, numRows, stepsCount);
+    // The shader sees only the display-steps page: numRows = its slot count, the bound
+    // cells start at its first row (WebGPURenderer.syncDisplayWindow), the playhead is
+    // relative to it. Columns / ring slots are sized by the slot count.
+    const visibleRows = displayWindow.slots;
+    const stepsCount = displayWindow.slots;
     const rowLimit = Math.max(1, visibleRows);
 
     const refState = p.playbackStateRef?.current;
-    const livePlayheadRow = refState?.playheadRow ?? p.playheadRow;
     const liveBeatPhase = refState?.beatPhase ?? p.beatPhase;
     const liveKickTrigger = refState?.kickTrigger ?? p.kickTrigger;
     const liveGrooveAmount = refState?.grooveAmount ?? p.grooveAmount;
@@ -260,7 +279,7 @@ export function renderWebGPUFrame(ctx: FrameDrawContext): void {
 
     state.renderFrameCount++;
 
-    const tickRow = clampPlayhead(livePlayheadRow, rowLimit);
+    const tickRow = clampPlayhead(displayWindow.localPlayhead, rowLimit);
     const computedTickOffset = tickRow - Math.floor(tickRow);
     const fractionalTick = Math.min(1, Math.max(0, Number.isFinite(computedTickOffset) ? computedTickOffset : p.tickOffset));
     const effectiveTime = p.isModuleLoaded ? liveTimeSec : p.localTime;
@@ -325,8 +344,9 @@ export function renderWebGPUFrame(ctx: FrameDrawContext): void {
       highContrast: resolveShaderMeta(shaderFile).supportsReducedMotion
         ? (p.highContrast ? 1 : 0)
         : 0,
+      // v0.21 / v0.39 / v0.40 page in WGSL by slot [24]; they get one page, so it is the slot count.
       ...(supportsStepsLength(shaderFile)
-        ? { stepsLength: p.stepsLength ?? 32 }
+        ? { stepsLength: displayWindow.slots }
         : {}),
     }, scratch.uniformUint, scratch.uniformFloat);
     device.queue.writeBuffer(state.uniformBuffer, 0, scratch.uniformBufferData, 0, uniformByteLength);
@@ -355,9 +375,7 @@ export function renderWebGPUFrame(ctx: FrameDrawContext): void {
     },
   );
 
-  const numRows = p.matrix?.numRows ?? DEFAULT_ROWS;
-  const stepsCount = p.stepsLength ?? 32;
-  const visibleRows = resolveWebGpuVisibleRows(shaderFile, numRows, stepsCount);
+  const visibleRows = displayWindow.slots;
   const rawChannels = p.matrix?.numChannels ?? DEFAULT_CHANNELS;
   const numChannels = p.padTopChannel ? rawChannels + 1 : rawChannels;
   let totalInstances = visibleRows * numChannels;
@@ -523,6 +541,7 @@ export function renderWebGPUFrame(ctx: FrameDrawContext): void {
       canvas: state.hdrCanvas ? `${state.canvasFormat} HDR` : state.canvasFormat,
       overlay: isOverlayActive ? 'ACTIVE' : 'NONE',
       numRows: p.matrix?.numRows ?? DEFAULT_ROWS,
+      rowWindow: `${displayWindow.start}+${displayWindow.slots}`,
       numChannels,
       totalInstances,
       playheadRow: (p.playbackStateRef?.current?.playheadRow ?? p.playheadRow).toFixed(2),

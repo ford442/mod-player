@@ -171,6 +171,8 @@ Tracker cell data is bit-packed into `Uint32Array` buffers (2 × `u32` per cell:
 
 **If you change data packing in TypeScript, you MUST update the bit-shifting logic in the corresponding WGSL shader(s).**
 
+**Display steps (`docs/DISPLAY_STEPS.md`):** a shader with `ShaderMeta.displayStepsPaging` gets a row *window* — `min(steps, numRows)` slots, the page the playhead is on, a page-relative playhead — resolved once in `utils/displaySteps.ts` / `utils/overlayLayout.ts` for WebGPU, the GL overlay and WebGL2 alike. WebGPU binds a page-sized copy of the packed buffer (`WebGPURenderer.syncDisplayWindow`), GLSL reads `u_rowOffset + stepIndex`; never cap a draw at `stepsLength` without paging (that hid rows 32–63).
+
 ---
 
 ## Critical: Shader Registry (single source of truth)

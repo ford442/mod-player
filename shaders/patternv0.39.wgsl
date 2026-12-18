@@ -28,7 +28,7 @@ struct Uniforms {
   invertChannels: u32,
   dimFactor: f32,
   gridRect: vec4<f32>,
-  stepsLength: u32,     // 32 or 64 steps visible per page
+  stepsLength: u32,     // steps per page (display steps, 16–256; utils/displaySteps.ts)
 };
 
 @group(0) @binding(0) var<storage, read> cells: array<u32>;
@@ -63,7 +63,7 @@ fn vs(@builtin(vertex_index) vertexIndex: u32, @builtin(instance_index) instance
   // Horizontal Layout: X = Row (Time), Y = Channel
   // Static Paged Grid: We only render active page of 32 steps.
 
-  let stepsPerPage = select(32.0, f32(uniforms.stepsLength), uniforms.stepsLength >= 32u);
+  let stepsPerPage = select(32.0, f32(uniforms.stepsLength), uniforms.stepsLength > 0u);
   let pageStart = floor(uniforms.playheadRow / stepsPerPage) * stepsPerPage;
 
   // Calculate row local to current page (0..31)
@@ -224,10 +224,12 @@ fn fs(in: VertexOut) -> @location(0) vec4<f32> {
     let hasNote       = (note >= 1u && note <= 120u);
     let hasExpression = (volCmd > 0u) || (effCode > 0u);
 
-    // Playhead proximity (wrap-safe)
-    let playheadStep      = uniforms.playheadRow - floor(uniforms.playheadRow / 64.0) * 64.0;
-    let rowDistRaw        = abs(f32(in.row % 64u) - playheadStep);
-    let rowDist           = min(rowDistRaw, 64.0 - rowDistRaw);
+    // Playhead proximity (wrap-safe over the numRows slots on screen; was a fixed 64,
+    // which aliased rows on 128/256-step pages)
+    let maxRows           = f32(max(uniforms.numRows, 1u));
+    let playheadStep      = uniforms.playheadRow - floor(uniforms.playheadRow / maxRows) * maxRows;
+    let rowDistRaw        = abs(f32(in.row % max(uniforms.numRows, 1u)) - playheadStep);
+    let rowDist           = min(rowDistRaw, maxRows - rowDistRaw);
     let playheadActivation = 1.0 - smoothstep(0.0, 1.5, rowDist);
 
     if (ch.isMuted == 1u) {
