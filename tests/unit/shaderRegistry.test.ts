@@ -29,6 +29,7 @@ import {
   supportsStepsLength,
   usesAudioReactive,
   usesCircularRowPaging,
+  usesDisplayStepsPaging,
   usesHdrOutput,
   usesHighPrecisionPacking,
   usesInstrumentPalette,
@@ -97,6 +98,7 @@ describe('registry + SHADER_GROUPS coverage', () => {
     expect(usesHdrOutput(filename), 'hdrOutput').toBe(m.hdrOutput ?? false);
     expect(getHitTestProfile(filename), 'hitTestProfile').toBe(m.hitTestProfile);
     expect(usesCircularRowPaging(filename), 'circularRowPaging').toBe(m.circularRowPaging);
+    expect(usesDisplayStepsPaging(filename), 'displayStepsPaging').toBe(m.displayStepsPaging);
     expect(isHorizontalLayoutShader(filename), 'isHorizontal').toBe(m.layoutMode === 'horizontal_32');
     expect(needsChassisControlFields(filename), 'needsChassisControlFields').toBe(m.chassisControlEncoding !== 'none');
     expect(usesWebGLOverlayHorizontal(filename), 'webglOverlayHorizontal').toBe(m.webglOverlayHorizontal);
@@ -121,14 +123,23 @@ describe('registry + SHADER_GROUPS coverage', () => {
     expect(m40.hitTestProfile).toBe('square-ui');
     expect(m40.bareCanvasChrome).toBeTruthy();
     const m50 = meta('patternv0.50.wgsl');
-    expect(m50.stepsDrivenVisibleRows).toBeTruthy();
+    expect(m50.displayStepsPaging).toBeTruthy();
     expect(m50.bloomProfile).toBe('three-emitter');
     expect(meta('patternv0.55.wgsl').oscilloscope).toBeTruthy();
     expect(meta('patternv0.56.wgsl').instrumentPalette).toBeTruthy();
-    expect(meta('patternv0.57.wgsl').stepsDrivenVisibleRows).toBeTruthy();
+    expect(meta('patternv0.57.wgsl').displayStepsPaging).toBeTruthy();
     expect(meta('patternv0.58.wgsl').audioReactive).toBeTruthy();
     // HUD grid fills the canvas height.
     expect(meta('patternv0.24.wgsl').cellSizeMode).toBe('fullCanvas');
+  });
+
+  it('pages display steps on every row-grid shader, the default one included', () => {
+    // The public default (Note-On Disc) and every shader a user can pick that lays rows out
+    // as ring slots / columns must honour the steps selector (utils/displaySteps.ts).
+    expect(meta(PUBLIC_DEFAULT_SHADER).displayStepsPaging).toBe(true);
+    const fixedRowView = registry.filter(([, m]) => !m.displayStepsPaging).map(([id]) => id).sort();
+    // v0.43 / v0.44 scroll their own 32-row tracker view; v0.23 draws one full-screen quad.
+    expect(fixedRowView).toEqual(['patternv0.23.wgsl', 'patternv0.43.wgsl', 'patternv0.44.wgsl']);
   });
 });
 

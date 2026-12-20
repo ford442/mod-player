@@ -43,6 +43,7 @@ export function usePlayerShare({
   const setShaderFile = useShaderPrefsStore((s) => s.selectShader);
   const setPaletteMode = useShaderPrefsStore((s) => s.setPaletteMode);
   const setColorPalette = useShaderPrefsStore((s) => s.setColorPalette);
+  const setStepsLength = useShaderPrefsStore((s) => s.setStepsLength);
   /** Skip per-module shader restore on the next load (share URL / deep link). */
   const onShareShaderApplied = useShaderPrefsStore((s) => s.markSkipModuleShaderRestore);
   const setLiteMode = usePlayerUiStore((s) => s.setLiteMode);
@@ -68,6 +69,7 @@ export function usePlayerShare({
     const paletteModeValue = paletteModeFromShare(state.palette);
     if (paletteModeValue !== undefined) setPaletteMode(paletteModeValue);
     if (state.colorPalette !== undefined) setColorPalette(state.colorPalette);
+    if (state.steps !== undefined) setStepsLength(state.steps);
     if (state.lite !== undefined) setLiteMode(state.lite === 1);
     if (state.order !== undefined || state.row !== undefined) {
       pendingSeekRef.current = {
@@ -80,6 +82,7 @@ export function usePlayerShare({
     setShaderFile,
     setPaletteMode,
     setColorPalette,
+    setStepsLength,
     setLiteMode,
     showToast,
     onShareShaderApplied,
@@ -112,6 +115,7 @@ export function usePlayerShare({
           const paletteModeValue = paletteModeFromShare(state.palette);
           if (paletteModeValue !== undefined) setPaletteMode(paletteModeValue);
           if (state.colorPalette !== undefined) setColorPalette(state.colorPalette);
+          if (state.steps !== undefined) setStepsLength(state.steps);
           if (state.lite !== undefined) setLiteMode(state.lite === 1);
           if (state.order !== undefined || state.row !== undefined) {
             pendingSeekRef.current = {
@@ -148,6 +152,7 @@ export function usePlayerShare({
     setShaderFile,
     setPaletteMode,
     setColorPalette,
+    setStepsLength,
     setLiteMode,
     setMediaItem,
     setMediaVisible,
@@ -184,6 +189,7 @@ export function usePlayerShare({
       palette: sharePaletteFromMode(prefs.paletteMode),
       lite: usePlayerUiStore.getState().liteMode ? 1 : 0,
       colorPalette: prefs.colorPalette,
+      steps: prefs.stepsLength,
       order: moduleInfo.order,
       row: moduleInfo.row,
     };

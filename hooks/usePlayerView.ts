@@ -8,7 +8,7 @@ import type { ModuleMetadata } from '../components/MetadataPanel';
 import { ALL_SHADER_IDS, LIGHT_THEMES } from '../appConfig';
 import { NIGHT_PRESETS } from '../types/bloomPresets';
 import { getLiteRecommendedShader } from '../utils/shaderRegistry';
-import { isLiteRecommendedShader, supportsStepsLength, usesNightModeBezel } from '../utils/shaderVersion';
+import { isLiteRecommendedShader, usesDisplayStepsPaging, usesNightModeBezel } from '../utils/shaderVersion';
 import { generateEmptyInstrumentPalette, generateInstrumentPalette } from '../utils/instrumentPalette';
 import { preserveWindowScroll } from '../utils/scrollContainer';
 import { usePlayerUiStore } from '../store/playerUiStore';
@@ -96,13 +96,15 @@ export function useDisplayShader() {
     const isDarkMode = !LIGHT_THEMES.has(theme);
     const isNightShader = usesNightModeBezel(shaderFile);
     const nightConfig = NIGHT_PRESETS[nightModePreset];
+    const displayShaderFile =
+      liteMode && !isLiteRecommendedShader(shaderFile) ? getLiteRecommendedShader() : shaderFile;
     return {
       isDarkMode,
       shaderFile,
-      displayShaderFile:
-        liteMode && !isLiteRecommendedShader(shaderFile) ? getLiteRecommendedShader() : shaderFile,
+      displayShaderFile,
       isNightShader,
-      isStepsShader: supportsStepsLength(shaderFile),
+      /** The display-steps setting applies to the shader on screen (lite mode may swap it). */
+      pagesDisplaySteps: usesDisplayStepsPaging(displayShaderFile),
       nightConfig,
       dimFactor: isNightShader && nightModeEnabled ? nightConfig.dimFactor : isDarkMode ? 0.3 : 1.0,
     };

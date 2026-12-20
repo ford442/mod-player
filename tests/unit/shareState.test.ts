@@ -46,6 +46,20 @@ describe('shareState', () => {
     expect(state.row).toBe(64);
   });
 
+  it('carries display steps through share links', () => {
+    const params = buildShareSearchParams({ shader: 'patternv0.30b.wgsl', steps: 128 });
+    expect(params.get('steps')).toBe('128');
+    const { state, warnings } = parseShareParams(`?${params.toString()}`);
+    expect(warnings).toHaveLength(0);
+    expect(state.steps).toBe(128);
+  });
+
+  it('warns on display steps outside 16 / 32 / 64 / 128 / 256', () => {
+    const { state, warnings } = parseShareParams('?steps=48');
+    expect(state.steps).toBeUndefined();
+    expect(warnings.some((w) => w.includes('display steps'))).toBe(true);
+  });
+
   it('serializes short codes', () => {
     const params = buildShareSearchParams({ code: 'abc123' });
     expect(params.get('code')).toBe('abc123');

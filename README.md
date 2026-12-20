@@ -104,6 +104,7 @@ Usage
   - `?webgl2=1` — opt-in WebGL2 (GLSL) visualizer for this page load, with a persistent "WebGL2 fallback — WebGPU not in use" badge (`?renderer=webgl2` is an alias). It is also offered as a **Use WebGL2 visualizer** button when WebGPU hard-fails; it never starts automatically and is never persisted
   - `?renderer=html` — lightweight DOM grid (`PatternSequencer`)
   - `window.DEBUG_RENDERER = 'html'` or `localStorage.setItem('xasm1_pattern_renderer', 'html')` (a stored/`DEBUG_RENDERER` `'webgl2'` is ignored)
+- Pick how many pattern rows the visualizer shows with the **Steps** control (16 / 32 / 64 / 128 / 256, default 64), or `?steps=128` in the URL; longer patterns page with the playhead. See `docs/DISPLAY_STEPS.md`.
 - Add media files via the media panel to display them in the overlay while a module plays.
 
 Project structure (important files)

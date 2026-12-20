@@ -7,6 +7,12 @@ import {
   isAllowedModuleHost,
   sanitizeRemoteUrl,
 } from './remoteModuleSecurity';
+import {
+  DISPLAY_STEPS_OPTIONS,
+  DISPLAY_STEPS_URL_PARAM,
+  parseDisplaySteps,
+  type DisplaySteps,
+} from './displaySteps';
 
 export interface PlayerShareState {
   mod?: string;
@@ -18,6 +24,8 @@ export interface PlayerShareState {
   lite?: 0 | 1;
   media?: string;
   colorPalette?: number;
+  /** Display steps (utils/displaySteps.ts) — `?steps=16|32|64|128|256`. */
+  steps?: DisplaySteps;
 }
 
 export interface ShareParseResult {
@@ -36,6 +44,7 @@ const ShareStateSchema = z.object({
   lite: z.optional(z.union([z.literal(0), z.literal(1)])),
   media: z.optional(z.url()),
   colorPalette: z.optional(z.int().check(z.gte(0), z.lte(5))),
+  steps: z.optional(z.literal(DISPLAY_STEPS_OPTIONS)),
 });
 
 // Wrapped shapes first: every ShareStateSchema field is optional, so the bare schema matches any
@@ -133,6 +142,13 @@ export function parseShareParams(search?: string): ShareParseResult {
     warnings.push(`Invalid color palette "${params.get('colorPalette')}" — ignored`);
   }
 
+  const stepsRaw = params.get(DISPLAY_STEPS_URL_PARAM);
+  if (stepsRaw) {
+    const steps = parseDisplaySteps(stepsRaw);
+    if (steps !== null) state.steps = steps;
+    else warnings.push(`Invalid display steps "${stepsRaw}" — use ${DISPLAY_STEPS_OPTIONS.join(', ')}`);
+  }
+
   const mediaRaw = params.get('media');
   if (mediaRaw) {
     const media = validateShareMediaUrl(mediaRaw);
@@ -203,6 +219,7 @@ export function buildShareSearchParams(state: PlayerShareState & { code?: string
   if (state.lite !== undefined) params.set('lite', String(state.lite));
   if (state.media) params.set('media', state.media);
   if (state.colorPalette !== undefined) params.set('colorPalette', String(state.colorPalette));
+  if (state.steps !== undefined) params.set(DISPLAY_STEPS_URL_PARAM, String(state.steps));
   return params;
 }
 
@@ -257,6 +274,7 @@ export async function resolveShareCode(code: string): Promise<PlayerShareState |
       if (media.ok) result.media = media.url;
     }
     if (normalized.colorPalette !== undefined) result.colorPalette = normalized.colorPalette;
+    if (normalized.steps !== undefined) result.steps = normalized.steps;
     return result;
   } catch {
     return null;

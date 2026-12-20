@@ -18,7 +18,6 @@ import {
   GRID_RECT,
   calculateCapScale,
   getPolarRadii,
-  LAYOUT_MODES,
   usesCircularRowPaging,
 } from '../utils/geometryConstants';
 import { resolveOverlayLayout, horizontalPadRowRemapEnabled } from '../utils/overlayLayout';
@@ -35,7 +34,7 @@ const DEFAULT_ROWS = 64;
 const DEFAULT_CHANNELS = 4;
 
 const CORE_UNIFORMS = new Set(['u_resolution', 'u_cellData', 'u_cols', 'u_playhead']);
-const VARIANT_UNIFORMS = new Set(['u_layoutMode', 'u_invertChannels', 'u_cellSize', 'u_offset', 'u_capTexture', 'u_rows', 'u_channelState', 'u_bloomIntensity', 'u_timeSec', 'u_innerRadius', 'u_outerRadius']);
+const VARIANT_UNIFORMS = new Set(['u_layoutMode', 'u_invertChannels', 'u_cellSize', 'u_offset', 'u_capTexture', 'u_rows', 'u_rowOffset', 'u_channelState', 'u_bloomIntensity', 'u_timeSec', 'u_innerRadius', 'u_outerRadius']);
 
 export interface WebGLOverlayParams {
   shaderFile: string;
@@ -275,6 +274,7 @@ export function useWebGLOverlay(
         u_cols: gl.getUniformLocation(prog, 'u_cols'),
         u_rows: gl.getUniformLocation(prog, 'u_rows'),
         u_playhead: gl.getUniformLocation(prog, 'u_playhead'),
+        u_rowOffset: gl.getUniformLocation(prog, 'u_rowOffset'),
         u_layoutMode: gl.getUniformLocation(prog, 'u_layoutMode'),
         u_invertChannels: gl.getUniformLocation(prog, 'u_invertChannels'),
         u_cellData: gl.getUniformLocation(prog, 'u_cellData'),
@@ -462,7 +462,10 @@ export function useWebGLOverlay(
         numChannels: cols,
         padTopChannel: p.padTopChannel,
         stepsLength: p.stepsLength,
+        playhead: livePlayheadRow,
       });
+      // The display-steps page: u_playhead is relative to its first row (u_rowOffset).
+      const pagePlayhead = overlayLayout.localPlayhead;
 
       const setUniform = <A extends unknown[]>(
         _name: string,
@@ -484,8 +487,11 @@ export function useWebGLOverlay(
         if (hasCols) uniformVals['u_cols'] = cols;
         const hasRows = setUniform('u_rows', uniforms.u_rows, gl.uniform1f.bind(gl), overlayLayout.uniformRows);
         if (hasRows) uniformVals['u_rows'] = overlayLayout.uniformRows;
-        const hasPlayhead = setUniform('u_playhead', uniforms.u_playhead, gl.uniform1f.bind(gl), livePlayheadRow);
-        if (hasPlayhead) uniformVals['u_playhead'] = livePlayheadRow.toFixed(2);
+        const hasPlayhead = setUniform('u_playhead', uniforms.u_playhead, gl.uniform1f.bind(gl), pagePlayhead);
+        if (hasPlayhead) uniformVals['u_playhead'] = pagePlayhead.toFixed(2);
+        if (setUniform('u_rowOffset', uniforms.u_rowOffset, gl.uniform1f.bind(gl), overlayLayout.rowOffset)) {
+          uniformVals['u_rowOffset'] = overlayLayout.rowOffset;
+        }
         const hasInvert = setUniform('u_invertChannels', uniforms.u_invertChannels, gl.uniform1i.bind(gl), p.invertChannels ? 1 : 0);
         if (hasInvert) uniformVals['u_invertChannels'] = p.invertChannels ? 1 : 0;
 
@@ -537,7 +543,7 @@ export function useWebGLOverlay(
         effectiveCellH = overlayLayout.horizontal.cellH;
         offsetX = overlayLayout.horizontal.offsetX;
         offsetY = overlayLayout.horizontal.offsetY;
-        layoutModeName = layoutMode === LAYOUT_MODES.HORIZONTAL_64 ? '64-STEP' : '32-STEP';
+        layoutModeName = overlayLayout.layoutLabel;
         if (uniforms.u_offset != null) gl.uniform2f(uniforms.u_offset, offsetX, offsetY);
       } else if (uniforms.u_offset != null) {
         gl.uniform2f(uniforms.u_offset, 0.0, 0.0);

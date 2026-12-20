@@ -27,7 +27,8 @@ export function buildVertexShader(
     uniform vec2 u_offset;
     uniform float u_cols;
     uniform float u_rows;
-    uniform float u_playhead;
+    uniform float u_playhead;   // relative to u_rowOffset (the display-steps page)
+    uniform float u_rowOffset;  // first pattern row of the page (utils/displaySteps.ts)
     uniform int u_invertChannels;
     uniform int u_layoutMode; // 1=Circ, 2=Horiz32, 3=Horiz64
     uniform float u_innerRadius;
@@ -54,20 +55,16 @@ export function buildVertexShader(
         int trackIndex = id % int(u_cols);
         int stepIndex  = id / int(u_cols);
 
-        // Page-aware cell data fetch.
-        // Horizontal: page by 32/64 steps. Circular (v0.46): page by numRows.
-        int actualRow;
-        if (u_layoutMode == 2 || u_layoutMode == 3) {
-            float stepsPerPageH = (u_layoutMode == 3) ? 64.0 : 32.0;
-            int pageStart = int(floor(u_playhead / stepsPerPageH) * stepsPerPageH);
-            actualRow = clamp(pageStart + stepIndex, 0, int(u_rows) - 1);
-        } else if (USE_CIRCULAR_PAGING) {
-            int pageStart = int(floor(u_playhead / u_rows) * u_rows);
-            actualRow = clamp(pageStart + stepIndex, 0, int(u_rows) - 1);
-        } else {
-            actualRow = clamp(stepIndex, 0, int(u_rows) - 1);
-        }
-        uvec2 cellData = texelFetch(u_cellData, ivec2(trackIndex, actualRow), 0).rg;
+        // Row window (utils/displaySteps.ts, resolved on the CPU for every backend):
+        // u_rows slots starting at pattern row u_rowOffset — the page the playhead is on.
+        // The cell texture holds the whole pattern; slots past its last row (a short
+        // last page) stay empty.
+        int patternRows = textureSize(u_cellData, 0).y;
+        int actualRow = int(u_rowOffset + 0.5) + stepIndex;
+        bool inPattern = actualRow < patternRows;
+        uvec2 cellData = inPattern
+            ? texelFetch(u_cellData, ivec2(trackIndex, min(actualRow, patternRows - 1)), 0).rg
+            : uvec2(0u);
         v_cell = cellData;
 
         // Fetch channel state (2 rows)
@@ -102,10 +99,11 @@ export function buildVertexShader(
 
         float activation = 0.0;
         if (IS_V021) {
-            // V0.21 Strict Delta: absolute row-based with pattern-loop wrap (64-row patterns)
-            float delta = u_playhead - float(actualRow);
-            if (delta < -32.0) delta += 64.0;
-            else if (delta > 32.0) delta -= 64.0;
+            // V0.21 Strict Delta: absolute rows, wrapped by the pattern length (loop to row 0)
+            float wrapRows = float(max(patternRows, 1));
+            float delta = (u_rowOffset + u_playhead) - float(actualRow);
+            if (delta < -wrapRows * 0.5) delta += wrapRows;
+            else if (delta > wrapRows * 0.5) delta -= wrapRows;
 
             // For v0.21, any cell with data gets at least a 1-row duration so expression-only steps light up
             float cellDuration = (noteDuration > 0.0) ? noteDuration :
@@ -123,7 +121,7 @@ export function buildVertexShader(
                 }
             }
         } else {
-            float stepsPerPage = (u_layoutMode == 3) ? 64.0 : 32.0;
+            float stepsPerPage = max(u_rows, 1.0);
             float relativePlayhead = mod(u_playhead, stepsPerPage);
             float delta = relativePlayhead - float(stepIndex);
             if (delta < -stepsPerPage / 2.0) delta += stepsPerPage;
