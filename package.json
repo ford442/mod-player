@@ -1,7 +1,7 @@
 {
   "name": "react-libopenmpt-viewer",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -67,6 +67,8 @@
     "smoke:export": "node scripts/export-smoke.mjs",
     "smoke:output-device": "node scripts/output-device-smoke.mjs",
     "smoke:boundaries": "node scripts/boundary-smoke.mjs",
+    "smoke:upgrade": "node scripts/upgrade-smoke.mjs",
+    "smoke:release": "node scripts/release-smoke.mjs",
     "smoke:redeploy": "node scripts/redeploy-smoke.mjs",
     "smoke:edge": "node scripts/edge-case-smoke.mjs",
     "soak": "node scripts/soak.mjs",
