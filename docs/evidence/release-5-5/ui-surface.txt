@@ -1,0 +1,22 @@
+# Public profile (VITE_PUBLIC_MODE=1)
+buttons: 🖥️ Full | 🎤 Stage | ♿
+A11y | 🔍 | ✕ Exit Stage | ▶️ Play | ⏹️ Stop | 🔄 Loop | 📊 VU Meters | ℹ️ Metadata | 🗺️ Song Map | 📋 Playlist | DIY Moving Head
+page text mentions "FX Rack": false
+page text mentions "Export": false
+page text mentions "MIDI": false
+page text mentions "Instruments": false
+page text mentions "Library": false
+page text mentions "Song Map": true
+page text mentions "Playlist": true
+
+# Test profile
+buttons: 🎬 3D Mode | 🖥️ Full | 🎛️ Reactive | 🎤 Stage | 🔗 Share | ✏️ Edit | Shader Gallery: v0.30b (Note-On Disc) | By Pitch | ♿
+A11y | 🔍 | ✕ Exit Stage | ▶️ Play | ⏹️ Stop | 🔄 Loop | ☀️ Light Chassis | 📺 CRT | 📊 VU Meters | ℹ️ Metadata | 🗺️ Song Map | 🎹 Instruments | 🎛️ FX Rack | 📋 Playlist | ☁️ Browse Library | 📁 Library | 01
+1 sample · 2.9 KB · vol 64 | Enable MIDI | Reset mappings | Enable MIDI out | Mix | Stems by channel | Whole song | Song loop | Loop A–B | Order / row | Export mix | Record clip | Stop | 💾 Save | ⟳ Sync | ▶ Load | DIY Moving Head
+page text mentions "FX Rack": true
+page text mentions "Export": true
+page text mentions "MIDI": true
+page text mentions "Instruments": true
+page text mentions "Library": true
+page text mentions "Song Map": true
+page text mentions "Playlist": true

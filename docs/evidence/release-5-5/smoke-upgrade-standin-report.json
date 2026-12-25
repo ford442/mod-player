@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-25T15:27:50.177Z",
+  "old": "<cac3245 stand-in>/dist",
+  "next": "fe66bbe6319d346e6c06798a12a562936fcad42c",
+  "results": [
+    {
+      "name": "old build installed its service worker and cache",
+      "ok": true,
+      "detail": "mod-player-v5"
+    },
+    {
+      "name": "old build plays",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1 visit current production: no page errors or HTTP >= 400 from the site",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a plain visit runs the new build",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c index-BPUwzKeU.js"
+    },
+    {
+      "name": "crossOriginIsolated under the new headers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nothing stale is left in the old cache",
+      "ok": true,
+      "detail": "v5 deleted"
+    },
+    {
+      "name": "plays",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "2 return after the release: no page errors or HTTP >= 400 from the site",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a plain visit runs the old build again",
+      "ok": true,
+      "detail": "null index-DDZmuua4.js"
+    },
+    {
+      "name": "the old service worker took back over",
+      "ok": true,
+      "detail": "mod-player-v5"
+    },
+    {
+      "name": "old build plays again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3 return after a rollback: no page errors or HTTP >= 400 from the site",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

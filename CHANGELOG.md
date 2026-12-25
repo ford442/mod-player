@@ -6,12 +6,16 @@ Release notes with browser support, known issues and upgrade notes are in `docs/
 
 First tagged release. Changes since the build deployed to go.1ink.us on 2026-09-07:
 
+The public build deployed to go.1ink.us does not show the FX rack, Export Studio or MIDI panels; they are in
+development and test-profile builds.
+
 ### Added
 - Pause and resume; native loops at the restart position and playlist auto-advance.
 - FX rack with room impulse responses.
 - Export Studio: WAV (16/24/32f) and FLAC, loop region, channel stems in a zip.
 - MIDI out: clock, transport, Song Position and opt-in note-out.
 - Read-only song map with order jumps and loop region.
+- Selectable display steps (16–256) with paging; all 64 rows of a pattern are reachable again.
 - Per-song memory of settings.
 - Local fault reports with "Copy diagnostics", and error boundaries with recovery UI.
 - "A new version is available" banner.

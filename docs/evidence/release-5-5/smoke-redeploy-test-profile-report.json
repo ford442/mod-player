@@ -1,0 +1,169 @@
+{
+  "browser": {
+    "engine": "playwright",
+    "product": "Chromium",
+    "version": "159.0.8154.112",
+    "source": "CHROME_PATH",
+    "executablePath": "/usr/bin/google-chrome"
+  },
+  "at": "2026-12-25T15:25:57.956Z",
+  "a": {
+    "sha": "fe66bbe6319d346e6c06798a12a562936fcad42c",
+    "id": "fe66bbe6319d-test"
+  },
+  "b": {
+    "sha": "e3c236fb52620ff17d421bcc4a75643fa812889f",
+    "id": "e3c236fb5262-test",
+    "marker": "// next-build marker"
+  },
+  "total": 29,
+  "failed": 0,
+  "results": [
+    {
+      "name": "A: page reports commit A and A's shaders",
+      "ok": true,
+      "detail": "fe66bbe6319d index-DUBbK_C8.js"
+    },
+    {
+      "name": "A: service worker is active and controls the page, with its own cache generation",
+      "ok": true,
+      "detail": "{\"controlled\":true,\"active\":true,\"caches\":[\"mod-player-fe66bbe6319d-test\"]}"
+    },
+    {
+      "name": "A: no update banner while the build is current",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A: audio is playing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab: a chunk the new server no longer has fails into a recovery panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab: it tells the user the page is out of date and to reload",
+      "ok": true,
+      "detail": "The library couldn't be loaded This page may be out of date: a newer version of the app was probably published after it opened. Reload to ge"
+    },
+    {
+      "name": "open tab: the failed chunk makes the update banner appear",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab: it says a new version is available and warns reloading stops the music",
+      "ok": true,
+      "detail": "A new version is available. Reloading will stop the music. Reload Later"
+    },
+    {
+      "name": "open tab: the rest of the page and the music are unaffected (nothing reloaded by itself)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab: the failing request was the removed chunk, a 404 on assets/",
+      "ok": true,
+      "detail": "LibraryPanel-CXmoS17Z.js"
+    },
+    {
+      "name": "open tab after Reload: commit B",
+      "ok": true,
+      "detail": "e3c236fb5262"
+    },
+    {
+      "name": "open tab after Reload: B's entry chunk",
+      "ok": true,
+      "detail": "index-wI9_5TpN.js"
+    },
+    {
+      "name": "open tab after Reload: B's shaders (new version, new content)",
+      "ok": true,
+      "detail": "cda6a94827 → 4b7531fcf6"
+    },
+    {
+      "name": "open tab after Reload: no update banner (it is current)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab after Reload: plays",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open tab after Reload: the lazy panel that failed now loads",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "returning: first visit is A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "returning: a plain navigation lands on commit B",
+      "ok": true,
+      "detail": "e3c236fb5262"
+    },
+    {
+      "name": "returning: B's entry chunk and B's shaders",
+      "ok": true,
+      "detail": "cda6a94827 → 4b7531fcf6"
+    },
+    {
+      "name": "returning: no 404s and no failed requests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "returning: nothing asked for A's hashed files",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "returning: index.html was revalidated against the server, never served stale",
+      "ok": true,
+      "detail": "200(conditional),200,200"
+    },
+    {
+      "name": "returning: the new service worker took over and deleted the old generation's cache",
+      "ok": true,
+      "detail": "{\"controlled\":true,\"active\":true,\"caches\":[\"mod-player-e3c236fb5262-test\"]} registration={\"installing\":null,\"waiting\":null,\"active\":\"activated\"} sw.js fetches after deploy=[200(conditional)]"
+    },
+    {
+      "name": "returning: B plays",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "returning: unchanged ?v= files (the wasm) were not downloaded again",
+      "ok": true,
+      "detail": "0 downloads of the wasm after the deploy"
+    },
+    {
+      "name": "offline: a reload still boots the app and loads a module",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline: the transport is on screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline: nothing but the worker's own update check reached the server",
+      "ok": true,
+      "detail": "0 requests: "
+    },
+    {
+      "name": "no uncaught page errors during the run",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "pageErrors": []
+}

@@ -52,8 +52,20 @@ byte-identical to `dist/`. A live site it cannot read counts as a failure (exit 
 
 Build once, archive that build, upload that build, so the archive on the GitHub release is what is live.
 
-First fill in the commit SHA and every "not verified" line of `docs/releases/v1.0.0.md`, and save a copy outside
-the checkout (the SHA is not known until the tag exists). Run the block as one script, so a failure stops it.
+First create and push the tag from an up-to-date `main`; the block below only checks it out. Then copy
+`docs/releases/v1.0.0.md` outside the checkout and fill in the commit SHA there (it is not known until the tag
+exists). Lines still marked "not verified" stay that way unless you observed them yourself.
+
+```bash
+git switch main && git pull --ff-only && git tag -a v1.0.0 -m "XASM-1 Player 1.0.0" && git push origin v1.0.0
+```
+
+```bash
+cp docs/releases/v1.0.0.md ../release-notes-v1.0.0.md      # then edit the **Commit:** line
+```
+
+Export `DEPLOY_TOKEN`, and check what is live can be restored (see "Rollback"). Run the block as one script, so a
+failure stops it.
 
 ```bash
 set -euo pipefail
@@ -77,7 +89,8 @@ profile in `version.json` that a redeploy of the same archive does not fix.
 **Who decides:** the repository owner. Anyone who sees a trigger reports it at once.
 
 Before every production deploy, have the archive of what is live now (the previous release's asset, or a snapshot)
-and check it: `python3 scripts/restore.py --site go --from <archive> --dry-run` should plan only `.htaccess`
+and check it (the dry run uploads nothing but is not offline: it lists the live files through the storage API with
+`DEPLOY_TOKEN` and reads them over HTTPS): `python3 scripts/restore.py --site go --from <archive> --dry-run` should plan only `.htaccess`
 (it cannot be read back), plus `index.html` for a release archive (a deploy stamps the uploaded copy) or the
 `version.json` marker for the 2026-09-07 snapshot.
 
@@ -336,6 +349,10 @@ and, on the build itself (no host needed): `npm run smoke:boundaries` (a render 
 `npm run smoke:redeploy` (open tab + returning browser + offline reload across a simulated deploy) and
 `npm run smoke:edge` (bad files, dead library API, blocked storage, …; results in docs/EDGE_CASES.md). CI runs
 the three as the `resilience-smoke` job.
+
+`smoke:redeploy` serves `dist/` at `/` and uses the library panel, so give it a test-profile build at base `/`, as
+CI does (`VITE_APP_BASE_PATH=/ npm run build`). On a `/xm-player/` build it times out while booting; on a public
+build it stops after the pre-deploy checks, because there is no Library button.
 
 ## Environment
 

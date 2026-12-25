@@ -1,0 +1,262 @@
+{
+  "at": "2026-12-25T15:21:42.370Z",
+  "base": "http://127.0.0.1:4173/xm-player/",
+  "expected": "fe66bbe6319d346e6c06798a12a562936fcad42c",
+  "profile": "public",
+  "renderer": "html",
+  "browser": {
+    "engine": "playwright",
+    "product": "Chromium",
+    "version": "159.0.8154.112",
+    "source": "CHROME_PATH",
+    "executablePath": "/usr/bin/google-chrome"
+  },
+  "allow": [],
+  "results": [
+    {
+      "name": "1440x900: one cross-origin-opener-policy: same-origin",
+      "ok": true,
+      "detail": "[\"same-origin\"]"
+    },
+    {
+      "name": "1440x900: one cross-origin-embedder-policy: require-corp",
+      "ok": true,
+      "detail": "[\"require-corp\"]"
+    },
+    {
+      "name": "1440x900: version.json is the expected commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false"
+    },
+    {
+      "name": "1440x900: profile is public",
+      "ok": true,
+      "detail": "public"
+    },
+    {
+      "name": "1440x900: the running page is that commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c"
+    },
+    {
+      "name": "1440x900: crossOriginIsolated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440x900: no horizontal scroll",
+      "ok": true,
+      "detail": "1440 <= 1440"
+    },
+    {
+      "name": "1440x900: Play is visible without scrolling",
+      "ok": true,
+      "detail": "y=486"
+    },
+    {
+      "name": "1440x900: playback advances",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440x900: no console errors or warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440x900: no failed requests, HTTP >= 400 or redirects",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844: one cross-origin-opener-policy: same-origin",
+      "ok": true,
+      "detail": "[\"same-origin\"]"
+    },
+    {
+      "name": "390x844: one cross-origin-embedder-policy: require-corp",
+      "ok": true,
+      "detail": "[\"require-corp\"]"
+    },
+    {
+      "name": "390x844: version.json is the expected commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false"
+    },
+    {
+      "name": "390x844: profile is public",
+      "ok": true,
+      "detail": "public"
+    },
+    {
+      "name": "390x844: the running page is that commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c"
+    },
+    {
+      "name": "390x844: crossOriginIsolated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844: no horizontal scroll",
+      "ok": true,
+      "detail": "390 <= 390"
+    },
+    {
+      "name": "390x844: Play is visible without scrolling",
+      "ok": true,
+      "detail": "y=686"
+    },
+    {
+      "name": "390x844: playback advances",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844: no console errors or warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844: no failed requests, HTTP >= 400 or redirects",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "844x390: one cross-origin-opener-policy: same-origin",
+      "ok": true,
+      "detail": "[\"same-origin\"]"
+    },
+    {
+      "name": "844x390: one cross-origin-embedder-policy: require-corp",
+      "ok": true,
+      "detail": "[\"require-corp\"]"
+    },
+    {
+      "name": "844x390: version.json is the expected commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false"
+    },
+    {
+      "name": "844x390: profile is public",
+      "ok": true,
+      "detail": "public"
+    },
+    {
+      "name": "844x390: the running page is that commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c"
+    },
+    {
+      "name": "844x390: crossOriginIsolated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "844x390: no horizontal scroll",
+      "ok": true,
+      "detail": "844 <= 844"
+    },
+    {
+      "name": "844x390: no console errors or warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "844x390: no failed requests, HTTP >= 400 or redirects",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "820x1180: one cross-origin-opener-policy: same-origin",
+      "ok": true,
+      "detail": "[\"same-origin\"]"
+    },
+    {
+      "name": "820x1180: one cross-origin-embedder-policy: require-corp",
+      "ok": true,
+      "detail": "[\"require-corp\"]"
+    },
+    {
+      "name": "820x1180: version.json is the expected commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false"
+    },
+    {
+      "name": "820x1180: profile is public",
+      "ok": true,
+      "detail": "public"
+    },
+    {
+      "name": "820x1180: the running page is that commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c"
+    },
+    {
+      "name": "820x1180: crossOriginIsolated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "820x1180: no horizontal scroll",
+      "ok": true,
+      "detail": "820 <= 820"
+    },
+    {
+      "name": "820x1180: no console errors or warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "820x1180: no failed requests, HTTP >= 400 or redirects",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1920x1080: one cross-origin-opener-policy: same-origin",
+      "ok": true,
+      "detail": "[\"same-origin\"]"
+    },
+    {
+      "name": "1920x1080: one cross-origin-embedder-policy: require-corp",
+      "ok": true,
+      "detail": "[\"require-corp\"]"
+    },
+    {
+      "name": "1920x1080: version.json is the expected commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false"
+    },
+    {
+      "name": "1920x1080: profile is public",
+      "ok": true,
+      "detail": "public"
+    },
+    {
+      "name": "1920x1080: the running page is that commit",
+      "ok": true,
+      "detail": "fe66bbe6319d346e6c06798a12a562936fcad42c"
+    },
+    {
+      "name": "1920x1080: crossOriginIsolated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1920x1080: no horizontal scroll",
+      "ok": true,
+      "detail": "1920 <= 1920"
+    },
+    {
+      "name": "1920x1080: no console errors or warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1920x1080: no failed requests, HTTP >= 400 or redirects",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

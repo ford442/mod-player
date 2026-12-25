@@ -1,0 +1,26 @@
+
+> react-libopenmpt-viewer@1.0.0 smoke:redeploy
+> node scripts/redeploy-smoke.mjs
+
+redeploy smoke: A fe66bbe6319d → B e3c236fb5262 (31 renamed bundle files, 47 changed shaders)
+  browser: Chromium 159.0.8154.112 [CHROME_PATH: /usr/bin/google-chrome]
+
+[already-open tab]
+  PASS  A: page reports commit A and A's shaders — fe66bbe6319d index-DTtiqTUA.js
+  PASS  A: service worker is active and controls the page, with its own cache generation — {"controlled":true,"active":true,"caches":["mod-player-fe66bbe6319d-public"]}
+  PASS  A: no update banner while the build is current
+  PASS  A: audio is playing
+  … deployed B
+
+4/4 checks passed — report: /home/user/mod-player/artifacts/redeploy-smoke/report.json
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: /library/i }).last()
+
+    at /home/user/mod-player/scripts/redeploy-smoke.mjs:155:153
+    at async main (/home/user/mod-player/scripts/redeploy-smoke.mjs:155:5) {
+  log: [
+    "  - waiting for getByRole('button', { name: /library/i }).last()"
+  ],
+  name: 'TimeoutError'
+}
