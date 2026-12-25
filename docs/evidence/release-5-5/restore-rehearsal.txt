@@ -1,48 +1,135 @@
-# Rollback rehearsal, 2026-12-25 UTC, commit fe66bbe (public profile, /xm-player/)
+# Rollback rehearsal, 2026-12-25 UTC, release build fe66bbe (public profile, /xm-player/)
 
 ## Pack
 $ python3 scripts/restore.py --pack dist --out /tmp/rc.tar.gz
 /tmp/rc.tar.gz: 109 files
 sha256 d6a9279a06ff20e8334fe7017fd752dba016581092eef83bf42fc49d696fa913
 
-## Live dry run (docs/DEPLOY.md "Rollback"): NOT RUN
-$ python3 scripts/restore.py --site go --from <archive> --dry-run
-It lists the live site's files through the storage API before planning. This session was not authorized to make
-that listing, so there is no plan against production. The owner has to run it before deploying.
+## Snapshot of what is live
+387 files, 75,117,733 bytes listed for the go target (one size listing, run with the owner's permission).
+385 downloaded by anonymous GET, every size equal to the listing. .htaccess reconstructed from public/.htaccess at
+c7e6cf3 (872 bytes, the listed size). .deploy-inventory.json left out. Archive: go-live-2026-09-07.tar.gz, 386 files,
+not in the repository (42 MB).
+sha256 5e3c6837cb4bd25c384a1889d1810dc661521b5f4fe5ac7174d00afdb6278ae6
 
-## Offline stand-in for the dry run
-The same restore.main() with --dry-run, with sockets disabled and a local directory standing in for the live host:
-sizes and bytes come from that directory, dot-files are unreadable, and .html files carry a deploy stamp.
-It exercises verification and planning only. It says nothing about the real host or the upload service.
+The live host keeps files from earlier deploys: 84 assets/index-*.js of which index.html references 1, and the four
+retired worklets/openmpt-native.* files. Remote pruning is evidently not happening there (docs/DEPLOY.md
+"Asset pruning").
 
-### A. Archive of what is live (the RC) against a live site serving the RC
-Snapshot /tmp/rc.tar.gz verified
+## Restore plans
+`python3 scripts/restore.py --site go --from <archive> --dry-run` was NOT run against the live host: it repeats the
+size listing, and permission covered one listing only. The plans below are restore.main() with --dry-run, sockets
+disabled, given that listing and the downloaded bytes. Run the real command before deploying.
+
+### A. The live snapshot against the live site (DEPLOY.md's pre-deploy check)
+Snapshot <snapshot>/go-live-2026-09-07.tar.gz verified
 2 file(s) to restore on go.1ink.us (1 need the two-pass upload)
   pad    .htaccess
-  upload index.html
+  upload version.json
 DRY RUN: nothing uploaded.
-(matches DEPLOY.md: only .htaccess, plus index.html because a deploy stamps it)
+As DEPLOY.md predicts: only .htaccess (cannot be read back) and the version.json marker.
 
-### B. Roll back to the old stand-in (rebuilt from cac3245, NOT the production snapshot) while the RC is live
-Snapshot <scratch>/old-standin.tar.gz verified
-52 file(s) to restore on go.1ink.us (0 need the two-pass upload)
+### B. /tmp/rc.tar.gz against the live site
+Snapshot /tmp/rc.tar.gz verified
+86 file(s) to restore on go.1ink.us (0 need the two-pass upload)
   upload .htaccess
   upload _headers
-  upload assets/App3DView-BHLr6IW6.js
-  upload assets/index-BAID-Z5k.css
-  upload assets/index-DDZmuua4.js
-  upload assets/openmpt-export.worker-DXP74_qF.js
-  upload assets/openmpt-parser.worker-D3gnb1C1.js
-  upload assets/three-r3f-DMhcPZuC.js
-  upload bezel-square.png
-  upload bezel.png
+  upload assets/App3DView-DENHkniy.js
+  upload assets/ExportPanel-Bwgue_Vz.js
+  upload assets/FxRack-DXa8crFL.js
+  upload assets/FxRackPanel-D1eGc1LZ.js
+  upload assets/HardwareMovingHead-B-MFKyoK.js
+  upload assets/InstrumentInspector-Bv8y_8yc.js
+  upload assets/InstrumentPanel-C1fnUfow.js
+  upload assets/LibraryBrowser-DD0gJyov.js
+  upload assets/LibraryPanel-CNwo3Vb2.js
+  upload assets/MidiOutPanel-DcjCKzth.js
+  upload assets/PatternEditor-BHF_vbRz.js
+  upload assets/SongMap-4quPuQDE.js
+  upload assets/WebGL2PatternRenderer-YxRKuzrS.js
+  upload assets/bundleSink-MKvCUsJ0.js
+  upload assets/exportJobClient-DuloQ8KZ.js
+  upload assets/exportStudioRunner-ClUghTqV.js
+  upload assets/fflate-DldopYR4.js
+  upload assets/fxRackController-BzKvoZDW.js
+  upload assets/index-BJ5BwpdE.css
+  upload assets/index-BPUwzKeU.js
+  upload assets/index-CkbuxrBa.js
+  upload assets/irCatalog-DfZLGeQI.js
+  upload assets/irLoader-DBq1GT0t.js
+  upload assets/midiOutController-DXWkFOdm.js
+  upload assets/openmpt-create.worker-DT3l12ai.js
+  upload assets/openmpt-export.worker-bSGiEZL_.js
+  upload assets/openmpt-parser.worker-aZNCyrAM.js
+  upload assets/positionRingBenchmark-CYJbSdgZ.js
+  upload assets/react-vendor-CvV2jyrx.js
+  upload assets/renderFxOffline-D4fJeGJc.js
+  upload assets/three-r3f-Cjd9XNKe.js
+  upload bezel-square.jpg
+  upload bezel.jpg
+  upload clouds.mp4
+  upload favicon-32.png
+  upload icon-192.png
+  upload icon-512.png
+  upload icon-maskable-512.png
+  upload index.html
+  upload ir/large.opus
+  upload ir/large.wav
+  upload ir/medium.opus
+  upload ir/medium.wav
+  upload ir/small.opus
+  upload ir/small.wav
+  upload manifest.json
+  upload shaders/bezel_fx.wgsl
+  upload shaders/bezel_spectrum.wgsl
+  upload shaders/bloom_composite.wgsl
+  upload shaders/bloom_composite_layered.wgsl
+  upload shaders/bloom_threshold.wgsl
+  upload shaders/bloom_threshold_layered.wgsl
+  upload shaders/compute_note_duration.wgsl
+  upload shaders/patternv0.21.wgsl
+  upload shaders/patternv0.38.wgsl
+  upload shaders/patternv0.39.wgsl
+  upload shaders/patternv0.40.wgsl
+  upload shaders/patternv0.42.wgsl
+  upload shaders/patternv0.46.wgsl
+  upload shaders/patternv0.47.wgsl
+  upload shaders/patternv0.48.wgsl
+  upload shaders/patternv0.50.wgsl
+  upload shaders/patternv0.50b.wgsl
+  upload shaders/patternv0.51.wgsl
+  upload shaders/patternv0.52.wgsl
+  upload shaders/patternv0.53.wgsl
+  upload shaders/patternv0.54.wgsl
+  upload shaders/patternv0.55.wgsl
+  upload shaders/patternv0.56.wgsl
+  upload shaders/patternv0.57.wgsl
+  upload shaders/patternv0.58.wgsl
+  upload shaders/patternv0.59.wgsl
+  upload shaders/patternv0.60.wgsl
+  upload shaders/patternv0.61.wgsl
+  upload sw.js
+  upload unlit-button-2.png
+  upload version.json
+  upload worklets/README.md
+  upload worklets/fx-character-worklet.js
+  upload worklets/libopenmpt-playback.js
+  upload worklets/libopenmpt-playback.wasm
+  upload worklets/libopenmpt-worklet.js
+  upload worklets/libopenmpt-worklet.wasm
+  upload worklets/openmpt-worklet.js
+DRY RUN: nothing uploaded.
+
+### C. Roll back to the snapshot after the release is deployed
+Live = today's listing with the release laid over it, as a deploy without pruning would leave it.
+Snapshot <snapshot>/go-live-2026-09-07.tar.gz verified
+36 file(s) to restore on go.1ink.us (0 need the two-pass upload)
+  upload .htaccess
+  upload _headers
   upload clouds.mp4
   upload icon-192.png
   upload icon-512.png
   upload index.html
-  upload libmpt/README.md
-  upload libmpt/libopenmpt.wasm
-  upload libmpt/libopenmptjs.js
   upload manifest.json
   upload shaders/bloom_composite.wgsl
   upload shaders/bloom_composite_layered.wgsl
@@ -70,12 +157,7 @@ Snapshot <scratch>/old-standin.tar.gz verified
   upload shaders/patternv0.59.wgsl
   upload sw.js
   upload unlit-button-2.png
-  upload unlit-buttons.png
   upload version.json
   upload worklets/README.md
-  upload worklets/libopenmpt-audioworklet.js
-  upload worklets/native-bridge-processor.js
-  upload worklets/openmpt-native.ww.js
   upload worklets/openmpt-worklet.js
-  upload worklets/worklet-protocol-constants.js
 DRY RUN: nothing uploaded.

@@ -19,6 +19,7 @@ production deploy has not happened; the Owner row below carries it.
 | Lint budget | 0 warnings (`eslint . --max-warnings 0`), passing. |
 | `npm audit` | 4 advisories on 2026-12-25 (2 critical: Vite dev server, `cross-spawn` on Windows), none in the shipped bundle's runtime use. `docs/SECURITY_ADVISORIES.md` still says 0. |
 | Public surface | go.1ink.us gets no FX rack, export or MIDI UI (`VITE_PUBLIC_MODE=1`, no `VITE_FX_RACK`). Confirm that is intended before deploying. |
+| Stale files on go | 84 `assets/index-*.js` for 1 referenced, plus `openmpt-native.*`: remote pruning is not happening (`docs/DEPLOY.md` "Asset pruning"). |
 | Branch ruleset (#442, closed) | Still absent as of the last check. It is an owner action; see `CONTRIBUTING.md`. |
 
 **Correction (kept):** earlier reconciles called the real-WASM libopenmpt change "#449". That was **#439** (`2d6a4ed`). #449 is the WebGPU render-loop issue.
@@ -68,7 +69,7 @@ Landed by `8175cc9` (`fix(stage): URL ?stage= preference, toggle/exit commands, 
 
 | Priority | Issue | Summary |
 |----------|-------|---------|
-| **P0, owner** | **Owner: tag + deploy v1.0.0** | Commands: `docs/DEPLOY.md` § Releasing from a tag. Before it: keep a restorable snapshot of the live 09-07 build and run the `restore.py --dry-run` against it. After it: real-GPU check, soak (`docs/SOAK.md`) and Safari, none of which has been done. |
+| **P0, owner** | **Owner: tag + deploy v1.0.0** | Commands: `docs/DEPLOY.md` § Releasing from a tag. Before it: keep the snapshot of the live 09-07 build (taken 2026-12-25, not in the repository) and run `restore.py --dry-run` with it. After it: real-GPU check, soak (`docs/SOAK.md`) and Safari, none of which has been done. |
 | P1 | [#559](https://github.com/ford442/mod-player/issues/559) | Polish the release build. |
 
 ## Next
