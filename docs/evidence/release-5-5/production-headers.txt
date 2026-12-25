@@ -1,0 +1,12 @@
+# curl -sI, read-only, 2026-12-25T15:31:47Z
+== https://go.1ink.us/xm-player/
+HTTP/1.1 200 Connection Established
+HTTP/2 200 
+cross-origin-embedder-policy: credentialless
+last-modified: Mon, 07 Sep 2026 07:22:43 GMT
+cache-control: max-age=600
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: cross-origin
+== https://go.1ink.us/xm-player/version.json
+HTTP/1.1 200 Connection Established
+HTTP/2 404 

@@ -1,0 +1,44 @@
+
+> react-libopenmpt-viewer@1.0.0 smoke:redeploy
+> node scripts/redeploy-smoke.mjs
+
+redeploy smoke: A fe66bbe6319d → B e3c236fb5262 (31 renamed bundle files, 47 changed shaders)
+  browser: Chromium 159.0.8154.112 [CHROME_PATH: /usr/bin/google-chrome]
+
+[already-open tab]
+  PASS  A: page reports commit A and A's shaders — fe66bbe6319d index-DUBbK_C8.js
+  PASS  A: service worker is active and controls the page, with its own cache generation — {"controlled":true,"active":true,"caches":["mod-player-fe66bbe6319d-test"]}
+  PASS  A: no update banner while the build is current
+  PASS  A: audio is playing
+  … deployed B
+  PASS  open tab: a chunk the new server no longer has fails into a recovery panel
+  PASS  open tab: it tells the user the page is out of date and to reload — The library couldn't be loaded This page may be out of date: a newer version of the app was probably published after it opened. Reload to ge
+  PASS  open tab: the failed chunk makes the update banner appear
+  PASS  open tab: it says a new version is available and warns reloading stops the music — A new version is available. Reloading will stop the music. Reload Later
+  PASS  open tab: the rest of the page and the music are unaffected (nothing reloaded by itself)
+  PASS  open tab: the failing request was the removed chunk, a 404 on assets/ — LibraryPanel-CXmoS17Z.js
+  PASS  open tab after Reload: commit B — e3c236fb5262
+  PASS  open tab after Reload: B's entry chunk — index-wI9_5TpN.js
+  PASS  open tab after Reload: B's shaders (new version, new content) — cda6a94827 → 4b7531fcf6
+  PASS  open tab after Reload: no update banner (it is current)
+  PASS  open tab after Reload: plays
+  PASS  open tab after Reload: the lazy panel that failed now loads
+
+[returning browser]
+  PASS  returning: first visit is A
+  PASS  returning: a plain navigation lands on commit B — e3c236fb5262
+  PASS  returning: B's entry chunk and B's shaders — cda6a94827 → 4b7531fcf6
+  PASS  returning: no 404s and no failed requests
+  PASS  returning: nothing asked for A's hashed files
+  PASS  returning: index.html was revalidated against the server, never served stale — 200(conditional),200,200
+  PASS  returning: the new service worker took over and deleted the old generation's cache — {"controlled":true,"active":true,"caches":["mod-player-e3c236fb5262-test"]} registration={"installing":null,"waiting":null,"active":"activated"} sw.js fetches after deploy=[200(conditional)]
+  PASS  returning: B plays
+  PASS  returning: unchanged ?v= files (the wasm) were not downloaded again — 0 downloads of the wasm after the deploy
+
+[offline reload]
+  PASS  offline: a reload still boots the app and loads a module
+  PASS  offline: the transport is on screen
+  PASS  offline: nothing but the worker's own update check reached the server — 0 requests:
+  PASS  no uncaught page errors during the run
+
+29/29 checks passed — report: /home/user/mod-player/artifacts/redeploy-smoke/report.json

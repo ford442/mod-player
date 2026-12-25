@@ -2,24 +2,24 @@
 
 Living pointer to active work. **Do not** append agent run diaries here — use GitHub issues and PRs for status.
 
-**Last reconciled:** 2026-11-06 (weekly planner pass). It replaces the 2026-10-30 pass (#530).
+**Last reconciled:** 2026-12-25 (1.0.0 release-candidate verification). It replaces the 2026-11-06 pass.
 
-**`main` is red, and has been since 2026-10-30.** Every CI run from 721 to 730 failed one check, on `main` and on every PR branch. The failing job is `audio-smoke`, step `smoke:fx:ci`, check `null: master chain vs pre-rack graph`: `5.96e-8 (== 0)`. That is one float32 ulp (2^-24). The other 40-odd FX checks pass. Root cause: the browser changed, not the code. Run 720 (green, `e2251b3`) ran on runner image `20261012` with HeadlessChrome **155**. Run 721 and later run on image `20261025` with HeadlessChrome **156**. `scripts/lib/browser-launch.mjs` only uses Playwright's bundled Chromium when `PLAYWRIGHT_BROWSERS_PATH` is set. CI never sets it, so the smokes launch `channel: 'chrome'`, the runner image's Google Chrome, which floats with the image. `.github/actions/setup-playwright` caches a bundled Chromium (`playwright-Linux-1.62.1`) that these smokes never use. **Fix First** is this week's focus. Two parts: pin the smokes to the bundled browser, and find which node's arithmetic moved in Chrome 156, so the sample-exact claim is restored rather than loosened.
+**1.0.0 is code-complete and not yet tagged or deployed.** `main` is green (CI run 793, `fe66bbe`). The focus is
+[#559](https://github.com/ford442/mod-player/issues/559): polish the release build, no new feature issues.
+Evidence for the candidate is in `docs/evidence/release-5-5/`.
 
-**Landed 2026-10-30 → 11-01:** #532 (#523: volume/effect columns and the command-mapping pin), #533 (#516 item 4: COEP `require-corp` everywhere), #534 (pipeline check), and **#507** (PlayerEngine + transport FSM, with #509's position ring and #510's output-device picker; merged 2026-11-01, `c3343b1`). No PR is open.
-
-**Live is still the 12 Sep build** (`xasm-deploy:c9cd0a2fd9506f5a`, COEP `credentialless`, re-checked 2026-11-06). See `pipeline-check-2026-10-30.md`. Deploy only after `main` is green again.
-
-**Owner filed 2026-11-04:** #535 (P1: test suite as a trustworthy gate, lint 7 → 0; its premise that CI is green is wrong, see above), and #536–#538 (P2: shader studio, song map, MIDI out).
+**Live is still the 2026-09-07 build** (go.1ink.us: `Last-Modified` 7 Sep, COEP `credentialless`, no
+`version.json`, checked 2026-12-25). [#565](https://github.com/ford442/mod-player/issues/565) is closed, but its
+production deploy has not happened; the Owner row below carries it.
 
 ## Open bookkeeping
 
 | Item | State |
 |---|---|
-| #490 | Closed 2026-10-25 by #519. Done. |
-| Lint budget | 7 warnings, budget 7 since #507 (all `exhaustive-deps`). Going to 0 under #535. |
-| Stale remote branches | `refactor/492-player-engine` is merged (#507) and can be deleted. |
-| Branch ruleset (#442, closed) | Still absent. It is an owner action (the GitHub proxy rejects `POST /rulesets`); see `CONTRIBUTING.md`. |
+| Lint budget | 0 warnings (`eslint . --max-warnings 0`), passing. |
+| `npm audit` | 4 advisories on 2026-12-25 (2 critical: Vite dev server, `cross-spawn` on Windows), none in the shipped bundle's runtime use. `docs/SECURITY_ADVISORIES.md` still says 0. |
+| Public surface | go.1ink.us gets no FX rack, export or MIDI UI (`VITE_PUBLIC_MODE=1`, no `VITE_FX_RACK`). Confirm that is intended before deploying. |
+| Branch ruleset (#442, closed) | Still absent as of the last check. It is an owner action; see `CONTRIBUTING.md`. |
 
 **Correction (kept):** earlier reconciles called the real-WASM libopenmpt change "#449". That was **#439** (`2d6a4ed`). #449 is the WebGPU render-loop issue.
 
@@ -68,30 +68,29 @@ Landed by `8175cc9` (`fix(stage): URL ?stage= preference, toggle/exit commands, 
 
 | Priority | Issue | Summary |
 |----------|-------|---------|
-| **P0, current focus** | CI red since run 721 (fold into [#535](https://github.com/ford442/mod-player/issues/535)) | Chrome 155 → 156 on the runner image. Pin the smokes to Playwright's bundled Chromium, find the 1-ulp node, and keep the null at `== 0`. Then the rest of #535: Vitest projects with honest timeouts, and lint 7 → 0. |
-| P1 | [#535](https://github.com/ford442/mod-player/issues/535) | Same session as the P0 row. #523 closed 2026-11-07 (landed by #532). |
-| P1, decoupled | [#537](https://github.com/ford442/mod-player/issues/537) phases 1–2 | Song map: `SongStructure` from the parser worker, the order strip, `seekOrder`; phase 2 adds jump arcs and a loop region (shift-click / drag, seek back at B's end through the pending-seek path, remembered per song). A sample-exact loop (worklet-side), tempo lane and export are still open. Drafted 2026-11-06. |
-| Owner | Deploy | `python3 deploy.py` once `main` is green. Live is 7 weeks stale. |
-| P1 (next) | [#512](https://github.com/ford442/mod-player/issues/512) | JS-engine mixer. Unblocked now that #507 and #523 have landed. |
-| P1 | [#526](https://github.com/ford442/mod-player/issues/526), [#527](https://github.com/ford442/mod-player/issues/527) | One render-settings value; WebGL context options. Both are unblocked (#507 merged). |
-| P1 | #516 items 5, 7 | iOS cold-start audio unlock, worklet load-timer leak, Tailwind tokens, the duplicated parser-worker loader. |
-| P2 | [#525](https://github.com/ford442/mod-player/issues/525) | Resume from the `SongSession` cursor. |
+| **P0, owner** | **Owner: tag + deploy v1.0.0** | Commands: `docs/DEPLOY.md` § Releasing from a tag. Before it: keep a restorable snapshot of the live 09-07 build and run the `restore.py --dry-run` against it. After it: real-GPU check, soak (`docs/SOAK.md`) and Safari, none of which has been done. |
+| P1 | [#559](https://github.com/ford442/mod-player/issues/559) | Polish the release build. |
 
 ## Next
 
 | Priority | Issue | Summary |
 |----------|-------|---------|
-| P2 | [#514](https://github.com/ford442/mod-player/issues/514) | Audible pattern studio: ext `play_note` audition (after #512) and a TypeScript XM/MOD writer in `workers/` (after #523, because the writer reads `PatternCell`). |
-| P1 (after #507) | [#517](https://github.com/ford442/mod-player/issues/517) | Codebase architecture: move-proof tests, `src/` feature layout with `@/`, one shader source of truth with generated uniform layouts, React 19 / R3F 9 / Tailwind 4, lint `--max-warnings 0`. Land the move between feature PRs. |
-| P2 | [#518](https://github.com/ford442/mod-player/issues/518) | Render worker + deterministic music-video export. After #517 splits `WebGPURenderer.ts`. |
-| P2 | [#528](https://github.com/ford442/mod-player/issues/528), [#529](https://github.com/ford442/mod-player/issues/529) | S3M sample waveforms + public instrument panel; an OPFS module crate keyed by the song fingerprint. |
-| P2 | [#487](https://github.com/ford442/mod-player/issues/487) / [#488](https://github.com/ford442/mod-player/issues/488) | FX rack: fallback IRs where Ogg Opus fails (Safari); enable in public builds after a soak. |
-| P3 (toolchain) | emsdk bump | Blocked upstream: 6.0.13 cannot link `-sWASM_WORKERS` with wasm EH. See `docs/WORKLET_AUDIO_BUG.md` § "One toolchain". |
+| P2 | [#586](https://github.com/ford442/mod-player/issues/586) | One render-settings value + explicit WebGL context options (#526 / #527, both closed; #586 is still open). |
+
+Closed as not planned on 2026-12-25: #488, #512, #514, #516 (remaining items), #518, #525, #529, #536, #537
+(phases 1–2 had landed), #538 (MIDI out had landed as #560).
 
 ## Landed (do not re-open)
 
 | Issue | Landed by |
 |-------|-----------|
+| Release 5/5 prep: `scripts/restore.py`, release + upgrade smokes, 1.0.0 notes ([#565](https://github.com/ford442/mod-player/issues/565)) | [#585](https://github.com/ford442/mod-player/pull/585), 2026-12-20. Tag and deploy are the Owner row. |
+| Selectable display steps (16–256) with paging | [#584](https://github.com/ford442/mod-player/pull/584), 2026-12-20 |
+| [#551](https://github.com/ford442/mod-player/issues/551) Export Studio: WAV/FLAC, loop region, stems | [#577](https://github.com/ford442/mod-player/pull/577), [#580](https://github.com/ford442/mod-player/pull/580), [#583](https://github.com/ford442/mod-player/pull/583), 2026-12-11 → 12-18 |
+| [#564](https://github.com/ford442/mod-player/issues/564) Release 4/5: performance and edge cases | [#573](https://github.com/ford442/mod-player/pull/573)–[#575](https://github.com/ford442/mod-player/pull/575), [#578](https://github.com/ford442/mod-player/pull/578), 2026-12-05 → 12-12 |
+| [#563](https://github.com/ford442/mod-player/issues/563) Release 3/5: visual audit | [#576](https://github.com/ford442/mod-player/pull/576), 2026-12-06 |
+| Release 1/5: clean production build, two-profile CI, reproducible WASM | [#568](https://github.com/ford442/mod-player/pull/568), [#569](https://github.com/ford442/mod-player/pull/569), 2026-11-28 |
+| [#535](https://github.com/ford442/mod-player/issues/535) CI green again (FX null), Vitest projects, lint 7 → 0 | [#542](https://github.com/ford442/mod-player/pull/542)–[#544](https://github.com/ford442/mod-player/pull/544), 2026-11-07 |
 | [#380](https://github.com/ford442/mod-player/issues/380) Playwright audio smoke | #387 (gate is **green** on current `main`) |
 | [#381](https://github.com/ford442/mod-player/issues/381) Split `useAudioGraph.ts` | closed; file is ~175 lines + `hooks/audioGraph/` |
 | [#382](https://github.com/ford442/mod-player/issues/382) Thin `PatternDisplay.tsx` | #390 |

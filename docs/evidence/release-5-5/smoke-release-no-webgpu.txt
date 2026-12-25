@@ -1,0 +1,67 @@
+
+> react-libopenmpt-viewer@1.0.0 smoke:release
+> node scripts/release-smoke.mjs
+
+  browser: Chromium 159.0.8154.112 [CHROME_PATH: /usr/bin/google-chrome]
+release smoke: http://127.0.0.1:4173/xm-player/ expecting fe66bbe6319d346e6c06798a12a562936fcad42c (public), renderer=default
+
+[1440x900]
+  PASS  1440x900: one cross-origin-opener-policy: same-origin — ["same-origin"]
+  PASS  1440x900: one cross-origin-embedder-policy: require-corp — ["require-corp"]
+  PASS  1440x900: version.json is the expected commit — fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false
+  PASS  1440x900: profile is public — public
+  PASS  1440x900: the running page is that commit — fe66bbe6319d346e6c06798a12a562936fcad42c
+  PASS  1440x900: crossOriginIsolated
+  PASS  1440x900: no horizontal scroll — 1440 <= 1440
+  FAIL  1440x900: Play is visible without scrolling — y=1238
+  PASS  1440x900: playback advances
+  FAIL  1440x900: no console errors or warnings — console.warning: No available adapters. | console.warning: No available adapters. | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)  | console.error: [Renderer] WebGPU device init failed (Chromium): requestAdapter returned null (powerPreference=high-performance) — viz hard-fail (WebGL2 fallback is opt-in: ?webgl2=1 or the failure-card button) | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)
+  PASS  1440x900: no failed requests, HTTP >= 400 or redirects
+
+[390x844]
+  PASS  390x844: one cross-origin-opener-policy: same-origin — ["same-origin"]
+  PASS  390x844: one cross-origin-embedder-policy: require-corp — ["require-corp"]
+  PASS  390x844: version.json is the expected commit — fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false
+  PASS  390x844: profile is public — public
+  PASS  390x844: the running page is that commit — fe66bbe6319d346e6c06798a12a562936fcad42c
+  PASS  390x844: crossOriginIsolated
+  PASS  390x844: no horizontal scroll — 390 <= 390
+  PASS  390x844: Play is visible without scrolling — y=754
+  PASS  390x844: playback advances
+  FAIL  390x844: no console errors or warnings — console.warning: No available adapters. | console.warning: No available adapters. | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)  | console.error: [Renderer] WebGPU device init failed (Chromium): requestAdapter returned null (powerPreference=high-performance) — viz hard-fail (WebGL2 fallback is opt-in: ?webgl2=1 or the failure-card button) | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)
+  PASS  390x844: no failed requests, HTTP >= 400 or redirects
+
+[844x390]
+  PASS  844x390: one cross-origin-opener-policy: same-origin — ["same-origin"]
+  PASS  844x390: one cross-origin-embedder-policy: require-corp — ["require-corp"]
+  PASS  844x390: version.json is the expected commit — fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false
+  PASS  844x390: profile is public — public
+  PASS  844x390: the running page is that commit — fe66bbe6319d346e6c06798a12a562936fcad42c
+  PASS  844x390: crossOriginIsolated
+  PASS  844x390: no horizontal scroll — 844 <= 844
+  FAIL  844x390: no console errors or warnings — console.warning: No available adapters. | console.warning: No available adapters. | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)  | console.error: [Renderer] WebGPU device init failed (Chromium): requestAdapter returned null (powerPreference=high-performance) — viz hard-fail (WebGL2 fallback is opt-in: ?webgl2=1 or the failure-card button) | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)
+  PASS  844x390: no failed requests, HTTP >= 400 or redirects
+
+[820x1180]
+  PASS  820x1180: one cross-origin-opener-policy: same-origin — ["same-origin"]
+  PASS  820x1180: one cross-origin-embedder-policy: require-corp — ["require-corp"]
+  PASS  820x1180: version.json is the expected commit — fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false
+  PASS  820x1180: profile is public — public
+  PASS  820x1180: the running page is that commit — fe66bbe6319d346e6c06798a12a562936fcad42c
+  PASS  820x1180: crossOriginIsolated
+  PASS  820x1180: no horizontal scroll — 820 <= 820
+  FAIL  820x1180: no console errors or warnings — console.warning: No available adapters. | console.warning: No available adapters. | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)  | console.error: [Renderer] WebGPU device init failed (Chromium): requestAdapter returned null (powerPreference=high-performance) — viz hard-fail (WebGL2 fallback is opt-in: ?webgl2=1 or the failure-card button) | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)
+  PASS  820x1180: no failed requests, HTTP >= 400 or redirects
+
+[1920x1080]
+  PASS  1920x1080: one cross-origin-opener-policy: same-origin — ["same-origin"]
+  PASS  1920x1080: one cross-origin-embedder-policy: require-corp — ["require-corp"]
+  PASS  1920x1080: version.json is the expected commit — fe66bbe6319d346e6c06798a12a562936fcad42c dirty=false
+  PASS  1920x1080: profile is public — public
+  PASS  1920x1080: the running page is that commit — fe66bbe6319d346e6c06798a12a562936fcad42c
+  PASS  1920x1080: crossOriginIsolated
+  PASS  1920x1080: no horizontal scroll — 1920 <= 1920
+  FAIL  1920x1080: no console errors or warnings — console.warning: No available adapters. | console.warning: No available adapters. | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)  | console.error: [Renderer] WebGPU device init failed (Chromium): requestAdapter returned null (powerPreference=high-performance) — viz hard-fail (WebGL2 fallback is opt-in: ?webgl2=1 or the failure-card button) | console.error: [WebGPU probe] HARD FAIL (Chromium) stage=adapter: requestAdapter returned null (powerPreference=high-performance)
+  PASS  1920x1080: no failed requests, HTTP >= 400 or redirects
+
+43/49 checks passed

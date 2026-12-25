@@ -1,0 +1,50 @@
+# npm audit, 2026-12-25 UTC (docs/SECURITY_ADVISORIES.md recorded 0 on 2026-11-28)
+# npm audit report
+
+cross-spawn  7.0.0 - 7.1.0
+Severity: critical
+cross-spawn: Command injection on Windows when spawning batch files - https://github.com/advisories/GHSA-ghv9-86vm-4v8m
+cross-spawn: Argument injection on Windows via backslashes before a double quote - https://github.com/advisories/GHSA-m6qr-m48x-3xhh
+cross-spawn: Command injection on Windows when the command is not a plain program name or path - https://github.com/advisories/GHSA-w3gc-668g-rf8f
+fix available via `npm audit fix`
+node_modules/cross-spawn
+
+minimatch  11.0.6 - 11.0.9
+minimatch: Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache - https://github.com/advisories/GHSA-3924-r96c-gp9w
+fix available via `npm audit fix`
+node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch
+
+semver  6.0.0 - 6.3.1 || 7.0.0 - 7.8.5
+Severity: moderate
+node-semver has Regular Expression Denial of Service (ReDoS) in range parsing - https://github.com/advisories/GHSA-rfgr-cjwv-66j6
+node-semver has Regular Expression Denial of Service (ReDoS) in range parsing - https://github.com/advisories/GHSA-rfgr-cjwv-66j6
+fix available via `npm audit fix`
+node_modules/@typescript-eslint/typescript-estree/node_modules/semver
+node_modules/semver
+
+vite  7.0.0 - 7.3.7
+Severity: critical
+Vite: Network-exposed development server permits remote code execution - https://github.com/advisories/GHSA-p4f5-76q4-ffq7
+fix available via `npm audit fix`
+node_modules/vite
+
+4 vulnerabilities (1 low, 1 moderate, 2 critical)
+
+To address all issues, run:
+  npm audit fix
+
+== npm ls cross-spawn vite
+react-libopenmpt-viewer@1.0.0 /home/user/mod-player
++-- @react-three/drei@9.122.0
+| `-- cross-env@7.0.3
+|   `-- cross-spawn@7.0.6 deduped
++-- @vitejs/plugin-react@4.7.0
+| `-- vite@7.3.7 deduped
++-- eslint@9.39.5
+| `-- cross-spawn@7.0.6
++-- vite@7.3.7
+`-- vitest@4.1.12
+  +-- @vitest/mocker@4.1.12
+  | `-- vite@7.3.7 deduped
+  `-- vite@7.3.7 deduped
+
