@@ -75,7 +75,7 @@ Landed by `8175cc9` (`fix(stage): URL ?stage= preference, toggle/exit commands, 
 
 | Priority | Issue | Summary |
 |----------|-------|---------|
-| P2 | [#586](https://github.com/ford442/mod-player/issues/586) | One render-settings value + explicit WebGL context options (#526 / #527, both closed; #586 is still open). |
+| P2 | [#586](https://github.com/ford442/mod-player/issues/586) | One visual render-settings value + explicit WebGL context options (the #527 list): `docs/RENDER_SETTINGS.md`. #526 is the *audio* render settings (tempo, stereo width, export parity) and is not part of it. |
 
 Closed as not planned on 2026-12-25: #488, #512, #514, #516 (remaining items), #518, #525, #529, #536, #537
 (phases 1–2 had landed), #538 (MIDI out had landed as #560).

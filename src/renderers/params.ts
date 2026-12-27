@@ -55,6 +55,8 @@ export interface WebGPURenderParams {
   totalRows?: number;
   colorPalette?: number;
   stepsLength?: number;
+  /** `RenderSettings.frame.dprCap`. */
+  dprCap?: number | null;
   chassisDark?: boolean;
   // Night Mode 2.0 (v0.35_bloom)
   vignetteStrength?: number;

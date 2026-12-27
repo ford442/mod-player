@@ -136,6 +136,10 @@ export function usePlayerShare({
         if (cancelled) return;
         const fileName = decodeURIComponent(new URL(modUrl).pathname.split('/').pop() || 'remote.mod');
         setModuleSourceUrl(modUrl);
+        // The default module loaded before this one and used up the mark set on mount: set it again,
+        // or the look this song remembers would replace the one in the link.
+        const look = state ?? parseShareParams().state;
+        if (look.shader || look.steps !== undefined) onShareShaderApplied();
         loadFileWithHash(fileData, fileName);
 
       } catch (error) {

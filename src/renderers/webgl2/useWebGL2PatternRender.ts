@@ -32,14 +32,19 @@ export function useWebGL2PatternRender(
   padTopChannel: boolean,
   setDebugInfo: React.Dispatch<React.SetStateAction<DebugInfo>>,
   setWebgl2Available: (v: boolean) => void,
-  liteMode?: boolean,
-  crtEnabledRef?: React.MutableRefObject<boolean>,
-  enabled = true,
+  liteMode: boolean,
+  crtEnabledRef: React.MutableRefObject<boolean>,
+  enabled: boolean,
+  /** `RenderSettings.webgl.pattern`; `canvasGeneration` changes with the canvas it is applied to. */
+  contextAttributes: WebGLContextAttributes,
+  canvasGeneration: number,
 ) {
   const [glReady, setGlReady] = useState(false);
   const rendererRef = useRef<WebGL2PatternRenderer | null>(null);
   const padTopRef = useRef(padTopChannel);
   padTopRef.current = padTopChannel;
+  const contextAttributesRef = useRef(contextAttributes);
+  contextAttributesRef.current = contextAttributes;
 
   useEffect(() => {
     if (!enabled) {
@@ -72,6 +77,7 @@ export function useWebGL2PatternRender(
       let ok = false;
       try {
         ok = instance.init(canvas, shaderFile, {
+          contextAttributes: contextAttributesRef.current,
           onContextLost: () => {
             glLog.warn('WebGL2 context lost — rendering paused until the browser restores it');
             setDebugInfo((prev) => ({
@@ -148,12 +154,13 @@ export function useWebGL2PatternRender(
       cancelled = true;
       setGlReady(false);
       if (!renderer) return;
-      renderer.destroy();
+      // A replaced or unmounted canvas never gets its context back; free it now, not at GC.
+      renderer.destroy({ releaseContext: !renderer.getCanvas()?.isConnected });
       renderer = null;
       rendererRef.current = null;
       setCurrentPatternRenderer(null);
     };
-  }, [shaderFile, canvasRef, syncCanvasSize, setWebgl2Available, setDebugInfo, enabled]);
+  }, [shaderFile, canvasRef, syncCanvasSize, setWebgl2Available, setDebugInfo, enabled, canvasGeneration]);
 
   // DEV: Alt+D cycles WebGL2 debug visualization modes
   useEffect(() => {
@@ -178,15 +185,13 @@ export function useWebGL2PatternRender(
     if (!renderer || !canvas || !glReady || renderer.isContextLost()) return;
 
     renderer.resize(canvas.width, canvas.height);
-    if (crtEnabledRef) {
-      renderer.setCRT(crtEnabledRef.current);
-    }
+    renderer.setCRT(crtEnabledRef.current);
 
     const params = renderParamsRef.current;
     renderer.render(
       params,
       padTopRef.current,
-      liteMode ?? false,
+      liteMode,
       (info) => {
         setDebugInfo((prev) => ({
           ...prev,

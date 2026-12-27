@@ -9,7 +9,7 @@ import {
 } from '../../src/renderers/hooks/resolvePatternCanvasMetrics';
 
 const size = (box: Parameters<typeof resolveCanvasBufferSize>[0]['box'], dpr: number, extra: Partial<Parameters<typeof resolveCanvasBufferSize>[0]> = {}) =>
-  resolveCanvasBufferSize({ box, aspect: 1, devicePixelRatio: dpr, liteMode: false, ...extra });
+  resolveCanvasBufferSize({ box, aspect: 1, devicePixelRatio: dpr, dprCap: null, ...extra });
 
 describe('containerBoxFromEntry', () => {
   it('reads the device-pixel content box when the browser reports it', () => {
@@ -35,7 +35,7 @@ describe('resolveCanvasBufferSize', () => {
     // Aspect fit on the wide axis.
     expect(resolveCanvasBufferSize({
       box: { cssWidth: 1000, cssHeight: 1000, deviceWidth: 2000, deviceHeight: 2000 },
-      aspect: 16 / 10, devicePixelRatio: 2, liteMode: false,
+      aspect: 16 / 10, devicePixelRatio: 2, dprCap: null,
     })).toEqual({ width: 2000, height: 1250 });
   });
 
@@ -47,7 +47,7 @@ describe('resolveCanvasBufferSize', () => {
   });
 
   it('renders lite mode at CSS resolution even with a device box', () => {
-    expect(size({ cssWidth: 400, cssHeight: 300, deviceWidth: 1200, deviceHeight: 900 }, 3, { liteMode: true }))
+    expect(size({ cssWidth: 400, cssHeight: 300, deviceWidth: 1200, deviceHeight: 900 }, 3, { dprCap: 1 }))
       .toEqual({ width: 300, height: 300 });
   });
 
@@ -58,7 +58,7 @@ describe('resolveCanvasBufferSize', () => {
     expect(big).toEqual({ width: 2880, height: 2880 });
     const wide = resolveCanvasBufferSize({
       box: { cssWidth: 4000, cssHeight: 2000, deviceWidth: 8000, deviceHeight: 4000 },
-      aspect: 2, devicePixelRatio: 2, liteMode: false,
+      aspect: 2, devicePixelRatio: 2, dprCap: null,
     })!;
     expect(wide.width * wide.height).toBeLessThanOrEqual(MAX_CANVAS_PIXELS);
     expect(wide.width / wide.height).toBeCloseTo(2, 2);
@@ -69,13 +69,13 @@ describe('resolveCanvasBufferSize', () => {
   it("caps each side at the device's maxTextureDimension2D (compatibility devices report 4096)", () => {
     const tall = resolveCanvasBufferSize({
       box: { cssWidth: 1000, cssHeight: 3000, deviceWidth: 2000, deviceHeight: 6000 },
-      aspect: 1 / 3, devicePixelRatio: 2, liteMode: false, maxTextureDimension2D: 4096,
+      aspect: 1 / 3, devicePixelRatio: 2, dprCap: null, maxTextureDimension2D: 4096,
     })!;
     expect(Math.max(tall.width, tall.height)).toBeLessThanOrEqual(4096);
     expect(tall).toEqual({ width: 1365, height: 4096 });
     expect(DEFAULT_MAX_TEXTURE_DIMENSION_2D).toBe(8192);
     expect(resolveCanvasBufferSize({
-      box: { cssWidth: 9000, cssHeight: 100 }, aspect: 90, devicePixelRatio: 1, liteMode: false, maxPixels: Infinity,
+      box: { cssWidth: 9000, cssHeight: 100 }, aspect: 90, devicePixelRatio: 1, dprCap: null, maxPixels: Infinity,
     })).toEqual({ width: 8192, height: 91 });
   });
 
