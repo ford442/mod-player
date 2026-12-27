@@ -10,9 +10,11 @@ import {
 } from '../appConfig';
 import { usesInstrumentPalette } from '../utils/shaderVersion';
 import {
+  BLOOM_PRESETS,
   DEFAULT_BLOOM_PRESET,
   DEFAULT_COLOR_SCHEME,
   DEFAULT_NIGHT_PRESET,
+  NIGHT_PRESETS,
   type BloomPreset,
   type ColorScheme,
   type NightPreset,
@@ -102,7 +104,7 @@ export interface ShaderPrefsState {
   highContrast: boolean;
   /** CVD-safe palette id (0=default, 1=deutan/protan, 2=tritan, 3=mono). */
   cvdPalette: number;
-  /** Fed by subscribeSongFingerprint; restores the song's shader from its SongSession. */
+  /** Fed by subscribeSongFingerprint; restores the song's look from its SongSession. */
   setSongFingerprint: (fingerprint: string | null) => Promise<void>;
   selectShader: (shader: string) => void;
   toggleShaderFavorite: (shader: string) => void;
@@ -131,10 +133,56 @@ export interface ShaderPrefsState {
 /** The one hydration of the stored thumbnails (per page). */
 let thumbnailsHydration: Promise<void> | null = null;
 
-/** Bumped by every pick and song change: a restore that finishes late must not undo either. */
-let shaderEpoch = 0;
-/** A shader picked while the new song was still hashing; saved to it once the fingerprint lands. */
-let pickedWhileHashing: string | null = null;
+/** The visual settings a song remembers: one flat field each on its SongSession record. */
+type SongLook = Pick<
+  SongSession,
+  'shader' | 'displaySteps' | 'bloomPreset' | 'nightModeEnabled' | 'nightModePreset' | 'crtEnabled'
+>;
+
+/** Bumped by every song change: a restore that finishes late must not touch the next song. */
+let songEpoch = 0;
+/** Picked while the new song was still hashing; saved to it once the fingerprint lands. */
+let pickedWhileHashing: Partial<SongLook> = {};
+/** Picked since the current song's restore began: the restore must not undo these. */
+let pickedDuringSong: Partial<SongLook> = {};
+
+/** The user changed part of the look: remember it for the loaded song. */
+function rememberForSong(songFingerprint: string | null, patch: Partial<SongLook>): void {
+  Object.assign(pickedDuringSong, patch);
+  if (!songFingerprint) {
+    Object.assign(pickedWhileHashing, patch);
+    return;
+  }
+  updateSongSession(songFingerprint, patch).catch((e: unknown) => {
+    console.warn('[xasm1] Failed to save the song look', e);
+  });
+}
+
+/** Store state for the stored fields that are valid in this build; invalid ones are ignored. */
+function lookToState(look: Partial<SongLook>): Partial<ShaderPrefsState> {
+  const steps = parseDisplaySteps(look.displaySteps);
+  const bloomPreset = BLOOM_PRESETS.find((preset) => preset.name === look.bloomPreset);
+  const { shader, nightModeEnabled, nightModePreset, crtEnabled } = look;
+  return {
+    ...(shader && ALL_SHADER_IDS.has(shader) && !(IS_PUBLIC_MODE && !IS_SHADER_DEBUG) ? { storedShader: shader } : {}),
+    ...(steps !== null ? { stepsLength: steps } : {}),
+    ...(bloomPreset ? { bloomPreset } : {}),
+    ...(typeof nightModeEnabled === 'boolean' ? { nightModeEnabled } : {}),
+    ...(nightModePreset && Object.hasOwn(NIGHT_PRESETS, nightModePreset)
+      ? { nightModePreset: nightModePreset as NightPreset }
+      : {}),
+    ...(typeof crtEnabled === 'boolean' ? { crtEnabled } : {}),
+  };
+}
+
+/** localStorage key of each look field that is also the last-used global preference. */
+const LOOK_STORAGE_KEYS = {
+  storedShader: 'xasm1_last_shader',
+  stepsLength: DISPLAY_STEPS_STORAGE_KEY,
+  nightModeEnabled: 'xasm1_nightMode_enabled',
+  nightModePreset: 'xasm1_nightMode_preset',
+  crtEnabled: 'xasm1-crt-enabled',
+} as const;
 
 export const useShaderPrefsStore = create<ShaderPrefsState>((set, get) => ({
   storedShader: initialStoredShader(),
@@ -161,29 +209,28 @@ export const useShaderPrefsStore = create<ShaderPrefsState>((set, get) => ({
   cvdPalette: readLocalStorage<number>('xasm1-cvd-palette', 0),
   setSongFingerprint: async (songFingerprint) => {
     if (songFingerprint === get().songFingerprint) return;
-    const epoch = ++shaderEpoch;
+    const epoch = ++songEpoch;
     set({ songFingerprint });
-    if (songFingerprint === null) {
-      pickedWhileHashing = null;
-      return;
-    }
     const picked = pickedWhileHashing;
-    pickedWhileHashing = null;
-    const skip = get().skipNextModuleShaderRestore || (IS_PUBLIC_MODE && !IS_SHADER_DEBUG);
+    pickedWhileHashing = {};
+    const pickedSince = (pickedDuringSong = { ...picked });
+    if (songFingerprint === null) return;
+    const skip = get().skipNextModuleShaderRestore;
     if (skip) set({ skipNextModuleShaderRestore: false });
     const legacyKey = getLegacyModuleKey();
     try {
+      // Queued before anything is awaited, so a pick made from now on is written after it.
+      if (Object.keys(picked).length > 0) await updateSongSession(songFingerprint, picked);
       const session = await migrateLegacyShader(songFingerprint, legacyKey, await readSongSession(songFingerprint));
-      if (picked !== null) {
-        await updateSongSession(songFingerprint, { shader: picked });
-        return;
+      if (skip || epoch !== songEpoch) return;
+      const saved: Partial<SongLook> = { ...session };
+      for (const field of Object.keys(pickedSince) as (keyof SongLook)[]) delete saved[field];
+      const restored = lookToState(saved);
+      for (const [field, key] of Object.entries(LOOK_STORAGE_KEYS)) {
+        const value = restored[field as keyof typeof LOOK_STORAGE_KEYS];
+        if (value !== undefined) writeLocalStorage(key, value);
       }
-      if (skip || epoch !== shaderEpoch) return;
-      const saved = session.shader;
-      if (saved !== null && ALL_SHADER_IDS.has(saved) && saved !== get().storedShader) {
-        writeLocalStorage('xasm1_last_shader', saved);
-        set({ storedShader: saved });
-      }
+      set(restored);
     } catch (e) {
       console.warn('[xasm1] Failed to read the song session', e);
     }
@@ -198,15 +245,7 @@ export const useShaderPrefsStore = create<ShaderPrefsState>((set, get) => ({
       if (paletteMode !== state.paletteMode) {
         writeLocalStorage('xasm1_paletteMode', paletteMode);
       }
-      shaderEpoch++;
-      const { songFingerprint } = state;
-      if (songFingerprint) {
-        updateSongSession(songFingerprint, { shader: validated }).catch((e: unknown) => {
-          console.warn('[xasm1] Failed to save the song shader', e);
-        });
-      } else {
-        pickedWhileHashing = validated;
-      }
+      rememberForSong(state.songFingerprint, { shader: validated });
       return { storedShader: validated, shaderRecents, paletteMode };
     });
   },
@@ -255,7 +294,10 @@ export const useShaderPrefsStore = create<ShaderPrefsState>((set, get) => ({
       });
     return thumbnailsHydration;
   },
-  setBloomPreset: (bloomPreset) => set({ bloomPreset }),
+  setBloomPreset: (bloomPreset) => {
+    set({ bloomPreset });
+    rememberForSong(get().songFingerprint, { bloomPreset: bloomPreset.name });
+  },
   setColorScheme: (colorScheme) => set({ colorScheme }),
   setColorPalette: (colorPalette) => {
     writeLocalStorage('xasm1_colorPalette', colorPalette);
@@ -269,18 +311,22 @@ export const useShaderPrefsStore = create<ShaderPrefsState>((set, get) => ({
     const value = parseDisplaySteps(stepsLength) ?? DEFAULT_DISPLAY_STEPS;
     writeLocalStorage(DISPLAY_STEPS_STORAGE_KEY, value);
     set({ stepsLength: value });
+    rememberForSong(get().songFingerprint, { displaySteps: value });
   },
   setNightModeEnabled: (nightModeEnabled) => {
     writeLocalStorage('xasm1_nightMode_enabled', nightModeEnabled);
     set({ nightModeEnabled });
+    rememberForSong(get().songFingerprint, { nightModeEnabled });
   },
   setNightModePreset: (nightModePreset) => {
     writeLocalStorage('xasm1_nightMode_preset', nightModePreset);
     set({ nightModePreset });
+    rememberForSong(get().songFingerprint, { nightModePreset });
   },
   setCrtEnabled: (crtEnabled) => {
     writeLocalStorage('xasm1-crt-enabled', crtEnabled);
     set({ crtEnabled });
+    rememberForSong(get().songFingerprint, { crtEnabled });
   },
   setReducedMotion: (reducedMotion) => {
     writeLocalStorage('xasm1-reduced-motion', reducedMotion);

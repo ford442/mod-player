@@ -25,6 +25,15 @@ export interface SongSession {
   fingerprint: string;
   /** Shader picked while this song was loaded; null = none remembered. */
   shader: string | null;
+  /**
+   * The rest of the song's look (#586), saved when it is changed with this song loaded. Absent =
+   * never changed for this song. Validated on restore (`store/shaderPrefsStore.ts`).
+   */
+  displaySteps?: number;
+  bloomPreset?: string;
+  nightModeEnabled?: boolean;
+  nightModePreset?: string;
+  crtEnabled?: boolean;
   /** Reserved for the mixer's mute / solo mask (#512). Nothing writes it yet. */
   channelMask?: number[];
   /** Last known transport position ("resume this song"). */

@@ -229,6 +229,19 @@ export function buildVertexShader(
     `;
 }
 
+/**
+ * The overlay's lens caps, premultiplied for its `premultipliedAlpha: true` canvas and drawn with
+ * `blendFunc(ONE, ONE)`. The coverage is alpha², and the colour carries it on top of its own alpha:
+ * what `blendFunc(SRC_ALPHA, ONE)` on a straight-alpha canvas used to composite to, kept so the
+ * caps look the same.
+ */
+export function buildOverlayFragmentShader(useNoteSustainTailMode: boolean, isV021: boolean): string {
+  const discard = 'if (fragColor.a < 0.01) discard;';
+  return buildFragmentShader(useNoteSustainTailMode, isV021).replace(discard, `${discard}
+        float coverage = fragColor.a * fragColor.a;
+        fragColor = vec4(clamp(fragColor.rgb, 0.0, 1.0) * fragColor.a * coverage, coverage);`);
+}
+
 export function buildFragmentShader(useNoteSustainTailMode: boolean, isV021: boolean): string {
   return `#version 300 es
     precision highp float;

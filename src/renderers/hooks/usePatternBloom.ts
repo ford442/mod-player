@@ -14,7 +14,7 @@ export interface UsePatternBloomParams {
   shaderFile: string;
   gpuReady: boolean;
   useWebGPU: boolean;
-  liteMode: boolean;
+  bloomEnabled: boolean;
   gpuDevRef: React.MutableRefObject<GPUDevice | null>;
   /** The canvas configuration the renderer applied; the composite pass targets it. */
   canvasOutput: CanvasOutput | null;
@@ -27,7 +27,7 @@ export function usePatternBloom(params: UsePatternBloomParams) {
     shaderFile,
     gpuReady,
     useWebGPU,
-    liteMode,
+    bloomEnabled,
     gpuDevRef,
     canvasOutput,
   } = params;
@@ -40,7 +40,7 @@ export function usePatternBloom(params: UsePatternBloomParams) {
     const device = gpuDevRef.current;
     const canvas = canvasRef.current;
     if (!device || !canvas || !gpuReady || !useWebGPU) return;
-    if (liteMode) return;
+    if (!bloomEnabled) return;
     const context = canvas.getContext('webgpu') as GPUCanvasContext | null;
     if (!context) return;
 
@@ -75,7 +75,7 @@ export function usePatternBloom(params: UsePatternBloomParams) {
         bloomRef.current = null;
       }
     };
-  }, [gpuReady, shaderFile, liteMode, useWebGPU, gpuDevRef, canvasRef, bloomRef, outputFormat, hdrOutput]);
+  }, [gpuReady, shaderFile, bloomEnabled, useWebGPU, gpuDevRef, canvasRef, bloomRef, outputFormat, hdrOutput]);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;

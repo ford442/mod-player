@@ -30,7 +30,7 @@ mod-player/
 │
 ├── app/                         # App-level hooks split out of App.tsx (keyboard actions, playlist, media, test hooks, lazy 3D shell)
 ├── context/                     # PlayerFeatures context (library / media / export callbacks from App — no player state)
-├── store/                       # Zustand stores (player UI, shader prefs, local library, fxStore: FX rack state + per-song presets)
+├── store/                       # Zustand stores (player UI, shader prefs, renderSettingsStore: the derived RenderSettings, local library, fxStore: FX rack state + per-song presets)
 ├── audio/engine/                # PlayerEngine (#492): the player as a framework-free object — transport FSM, refs bag, snapshot store, command bindings
 ├── hooks/
 │   ├── usePlayerEngine.ts       # React binding: usePlayerEngine(selector) via useSyncExternalStore; usePlayerView.ts derives from it
@@ -156,6 +156,9 @@ This is the central visualization file (578 lines; `audio-worklet/js/openmpt-pro
    - **Pass 1 (Chassis/Background):** Renders the bezel/device chassis texture
    - **Pass 2 (Pattern):** Renders tracker data as a grid, spectrum, or circular display
 5. Handles canvas mouse events via polar hit-testing when `hitTestProfile` is set
+
+### Render settings (`docs/RENDER_SETTINGS.md`)
+How a frame looks — backend, shader on screen, display steps, bloom / night / CRT, DPR cap, WebGL context attributes — is one derived `RenderSettings` value (`src/renderers/renderSettings.ts`, owned by `store/renderSettingsStore.ts`). `PatternDisplay` reads it with `useRenderSettings()`; never pass a setting to it as a prop, and never read localStorage / the URL or write a `getContext('webgl2', {…})` literal in a renderer (`tests/unit/renderSettings.test.ts`).
 
 ### Data Packing for GPU
 Tracker cell data is bit-packed into `Uint32Array` buffers (2 × `u32` per cell: PackedA, PackedB) before upload. Three packers exist in `utils/gpuPacking.ts` and the compute shader; the layout is per shader (`ShaderMeta.highPrecisionPacking`):

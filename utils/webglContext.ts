@@ -50,6 +50,33 @@ export function releaseWebGLContext(gl: WebGLRenderingContext | WebGL2RenderingC
 }
 
 /**
+ * Creation attributes of the app's two WebGL2 contexts (#527), every member explicit:
+ * `pattern` is the opt-in WebGL2 session, `overlay` the lens caps composited over WebGPU.
+ *
+ * - `powerPreference` is the WebGPU adapter's (`powerPreferenceForMode`), so a dual-GPU laptop does
+ *   not put the overlay on the other GPU.
+ * - `antialias` off: both draw quads whose edges are smoothed in the shader.
+ * - The overlay is premultiplied like the WebGPU canvas under it; the pattern canvas is opaque.
+ * - `desynchronized` off: it lets a canvas present outside the page's compositor frame. The overlay
+ *   must land in the same frame as the canvas below it, and the playhead is timed for that frame.
+ */
+export function resolveWebGLContextAttributes(
+  surface: 'pattern' | 'overlay',
+  { powerPreference, readback }: { powerPreference: WebGLPowerPreference; readback: boolean },
+): WebGLContextAttributes {
+  const overlay = surface === 'overlay';
+  return {
+    alpha: overlay,
+    premultipliedAlpha: overlay,
+    antialias: false,
+    powerPreference,
+    // Only the pattern renderer has a `readPixels()` contract (see `wantsDrawingBufferReadback`).
+    preserveDrawingBuffer: !overlay && readback,
+    desynchronized: false,
+  };
+}
+
+/**
  * Should the WebGL2 pattern renderer ask for `preserveDrawingBuffer: true`?
  *
  * Preserving costs a full drawing-buffer copy per frame, and only automation needs it: a

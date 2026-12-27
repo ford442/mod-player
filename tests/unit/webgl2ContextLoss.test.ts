@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   releaseWebGLContext,
+  resolveWebGLContextAttributes,
   wantsDrawingBufferReadback,
   watchWebGLContextLoss,
 } from '../../utils/webglContext';
@@ -16,6 +17,7 @@ import { makeMatrix } from '../helpers/patternMatrix';
  */
 
 const SHADER = 'patternv0.30b.wgsl';
+const contextAttributes = resolveWebGLContextAttributes('pattern', { powerPreference: 'high-performance', readback: false });
 
 /** `wantsDrawingBufferReadback()` reads `globalThis.location` (the browser's `window.location`). */
 function setSearch(search: string): void {
@@ -113,19 +115,16 @@ describe('preserveDrawingBuffer is only requested for readback (automation / ?de
     expect(wantsDrawingBufferReadback()).toBe(false);
   });
 
-  it('the renderer asks for it only when the flag is set', () => {
-    const attrs = (search: string, webdriver: boolean) => {
-      setSearch(search);
-      vi.stubGlobal('navigator', { webdriver });
+  it('the renderer creates its context with exactly the attributes it is given', () => {
+    for (const readback of [false, true]) {
+      const given = resolveWebGLContextAttributes('pattern', { powerPreference: 'low-power', readback });
       const { canvas, getContext } = createFakeCanvas();
       const renderer = new WebGL2PatternRenderer();
-      expect(renderer.init(canvas, SHADER)).toBe(true);
+      expect(renderer.init(canvas, SHADER, { contextAttributes: given })).toBe(true);
       renderer.destroy();
-      return getContext.mock.calls[0]?.[1] as WebGLContextAttributes;
-    };
-    expect(attrs('', false).preserveDrawingBuffer).toBe(false);
-    expect(attrs('', true).preserveDrawingBuffer).toBe(true);
-    expect(attrs('?debug=readback', false).preserveDrawingBuffer).toBe(true);
+      expect(getContext.mock.calls[0]).toEqual(['webgl2', given]);
+      expect(given.preserveDrawingBuffer).toBe(readback);
+    }
   });
 });
 
@@ -135,7 +134,7 @@ describe('WebGL2PatternRenderer context loss → restore', () => {
     const onContextLost = vi.fn();
     const onContextRestored = vi.fn();
     const renderer = new WebGL2PatternRenderer();
-    expect(renderer.init(fc.canvas, SHADER, { onContextLost, onContextRestored })).toBe(true);
+    expect(renderer.init(fc.canvas, SHADER, { contextAttributes, onContextLost, onContextRestored })).toBe(true);
     return { ...fc, renderer, onContextLost, onContextRestored };
   }
 
@@ -256,7 +255,7 @@ describe('WebGL2PatternRenderer context loss → restore', () => {
     const fc = createFakeCanvas();
     fc.fake.lost = true;
     const renderer = new WebGL2PatternRenderer();
-    expect(renderer.init(fc.canvas, SHADER)).toBe(true);
+    expect(renderer.init(fc.canvas, SHADER, { contextAttributes })).toBe(true);
     expect(renderer.isContextLost()).toBe(true);
     expect(fc.fake.count('createProgram')).toBe(0);
     fc.restoreContext();

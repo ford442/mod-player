@@ -11,7 +11,6 @@ import { usePlayerEngine, usePlayerEngineInstance } from '../hooks/usePlayerEngi
 import { useDisplayShader, useInstrumentPalette, usePlayerActions } from '../hooks/usePlayerView';
 import { usePlayerFeatures } from '../context/playerFeatures';
 import { usePlayerUiStore } from '../store/playerUiStore';
-import { useShaderPrefsStore } from '../store/shaderPrefsStore';
 
 export interface PerformanceStageProps {
   /**
@@ -35,52 +34,20 @@ export interface PerformanceStageProps {
 export function PerformanceStage({ studioDisplayHost = null }: PerformanceStageProps = {}) {
   const features = usePlayerFeatures();
   const {
-    liteMode,
-    chassisDark,
     debugPanelOpen,
     setDebugPanelOpen,
-    reactiveMode,
     editMode,
     selectedInstrumentIndex,
     toggleStageMode,
   } = usePlayerUiStore(
     useShallow((s) => ({
-      liteMode: s.liteMode,
-      chassisDark: s.chassisDark,
       debugPanelOpen: s.debugPanelOpen,
       setDebugPanelOpen: s.setDebugPanelOpen,
-      reactiveMode: s.reactiveMode,
       editMode: s.editMode,
       selectedInstrumentIndex: s.selectedInstrumentIndex,
       toggleStageMode: s.toggleStageMode,
     })),
     );
-  const {
-    colorPalette,
-    paletteMode,
-    stepsLength,
-    setStepsLength,
-    bloomPreset,
-    nightModeEnabled,
-    crtEnabled,
-    reducedMotion,
-    highContrast,
-    cvdPalette,
-  } = useShaderPrefsStore(
-    useShallow((s) => ({
-      colorPalette: s.colorPalette,
-      paletteMode: s.paletteMode,
-      stepsLength: s.stepsLength,
-      setStepsLength: s.setStepsLength,
-      bloomPreset: s.bloomPreset,
-      nightModeEnabled: s.nightModeEnabled,
-      crtEnabled: s.crtEnabled,
-      reducedMotion: s.reducedMotion,
-      highContrast: s.highContrast,
-      cvdPalette: s.cvdPalette,
-    })),
-    );
-
   const showDevSurface = !IS_PUBLIC_MODE;
   // The stage feeds PatternDisplay the playhead, so it re-renders per row by design — on its own now,
   // not as part of an App-wide render (#492). The GPU reads the engine refs every frame regardless.
@@ -105,7 +72,7 @@ export function PerformanceStage({ studioDisplayHost = null }: PerformanceStageP
   const syncDebug = usePlayerEngine((s) => s.syncDebug);
   const analyserNode = usePlayerEngine((s) => s.analyserNode);
   const { play, pause, stopMusic, seekToStep, setIsLooping, setVolume, setPan } = usePlayerActions();
-  const { isDarkMode, displayShaderFile, dimFactor, isNightShader, nightConfig } = useDisplayShader();
+  const { isDarkMode, displayShaderFile } = useDisplayShader();
   const instrumentPalette = useInstrumentPalette();
   const {
     mediaItem,
@@ -148,6 +115,7 @@ export function PerformanceStage({ studioDisplayHost = null }: PerformanceStageP
     >
       <div ref={homeSlotRef} className="performance-stage-canvas-slot" style={{ width: '100%', height: '100%' }} />
       {createPortal(
+        // How it renders (shader, steps, bloom, lite …) is not passed: it reads useRenderSettings().
         <PatternDisplay
           key={displayShaderFile}
           matrix={sequencerMatrix}
@@ -159,7 +127,6 @@ export function PerformanceStage({ studioDisplayHost = null }: PerformanceStageP
           channels={channelStates}
           beatPhase={beatPhase}
           isModuleLoaded={isModuleLoaded}
-          shaderFile={displayShaderFile}
           volume={volume}
           pan={pan}
           isLooping={isLooping}
@@ -172,7 +139,6 @@ export function PerformanceStage({ studioDisplayHost = null }: PerformanceStageP
           onVolumeChange={setVolume}
           onPanChange={setPan}
           externalVideoSource={null}
-          dimFactor={dimFactor}
           analyserNode={analyserNode}
           debugPanelOpen={showDevSurface ? debugPanelOpen : false}
           {...(showDevSurface ? {
@@ -185,30 +151,8 @@ export function PerformanceStage({ studioDisplayHost = null }: PerformanceStageP
           channelStatesRef={channelStatesRef}
           oscBufferRef={oscBufferRef}
           audioReactiveRef={audioReactiveRef}
-          reactiveMode={reactiveMode}
-          // Bloom settings from preset
-          bloomIntensity={(isNightShader && nightModeEnabled) ? nightConfig.bloomIntensity : bloomPreset.intensity}
-          bloomThreshold={bloomPreset.threshold}
-          colorPalette={cvdPalette > 0 ? cvdPalette : colorPalette}
-          paletteMode={paletteMode}
           highlightInstrument={selectedInstrumentIndex ?? 0}
           instrumentPalette={instrumentPalette}
-          stepsLength={stepsLength}
-          onStepsLengthChange={setStepsLength}
-          chassisDark={chassisDark}
-          // Night Mode 2.0
-          nightModeEnabled={isNightShader && nightModeEnabled}
-          nightPreset={nightModeEnabled ? nightConfig.presetIndex : 0}
-          vignetteStrength={nightConfig.vignetteStrength}
-          filmGrain={nightConfig.filmGrain}
-          invertMix={nightConfig.invertMix}
-          // CRT effect
-          crtEnabled={crtEnabled}
-          // Accessibility
-          reducedMotion={reducedMotion}
-          highContrast={highContrast}
-          // Lite mode
-          liteMode={liteMode}
           editMode={editMode}
           {...(onSequencerCellEdit ? { onSequencerCellEdit } : {})}
           />,

@@ -9,7 +9,6 @@ export interface PatternDisplayDebugPanelProps {
   onCloseDebug?: () => void;
   onOpenDebug?: () => void;
   activeBackend: PatternRendererBackend;
-  setActiveBackend: (backend: PatternRendererBackend) => void;
   debugInfo: DebugInfo;
   syncDebug?: SyncDebugInfo;
   debugBloomLayer: number;
@@ -21,7 +20,6 @@ export function PatternDisplayDebugPanel({
   onCloseDebug,
   onOpenDebug,
   activeBackend,
-  setActiveBackend,
   debugInfo,
   syncDebug,
   debugBloomLayer,
@@ -57,11 +55,7 @@ export function PatternDisplayDebugPanel({
             <span className="text-gray-400">Renderer:</span>
             <select
               value={activeBackend}
-              onChange={(e) => {
-                const next = e.target.value as PatternRendererBackend;
-                setRendererOverride(next);
-                setActiveBackend(next);
-              }}
+              onChange={(e) => setRendererOverride(e.target.value as PatternRendererBackend)}
               className="ml-2 bg-[#111] border border-green-500/40 text-green-300 rounded px-1 py-0.5 text-[10px]"
             >
               <option value="webgpu">webgpu</option>

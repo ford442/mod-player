@@ -6,12 +6,11 @@
 import { useMemo } from 'react';
 import type { ModuleMetadata } from '../components/MetadataPanel';
 import { ALL_SHADER_IDS, LIGHT_THEMES } from '../appConfig';
-import { NIGHT_PRESETS } from '../types/bloomPresets';
-import { getLiteRecommendedShader } from '../utils/shaderRegistry';
-import { isLiteRecommendedShader, usesDisplayStepsPaging, usesNightModeBezel } from '../utils/shaderVersion';
+import { usesDisplayStepsPaging, usesNightModeBezel } from '../utils/shaderVersion';
 import { generateEmptyInstrumentPalette, generateInstrumentPalette } from '../utils/instrumentPalette';
 import { preserveWindowScroll } from '../utils/scrollContainer';
 import { usePlayerUiStore } from '../store/playerUiStore';
+import { useRenderSettings } from '../store/renderSettingsStore';
 import { useShaderPrefsStore } from '../store/shaderPrefsStore';
 import { shallowEqual, usePlayerEngine, usePlayerEngineInstance } from './usePlayerEngine';
 
@@ -87,28 +86,18 @@ export function useModuleMetadata(): ModuleMetadata | null {
 /** Shader / theme presentation state the stage, the transport bar and the 3D shell share. */
 export function useDisplayShader() {
   const theme = usePlayerUiStore((s) => s.theme);
-  const liteMode = usePlayerUiStore((s) => s.liteMode);
   const shaderFile = useShaderPrefsStore((s) => s.storedShader);
-  const nightModeEnabled = useShaderPrefsStore((s) => s.nightModeEnabled);
-  const nightModePreset = useShaderPrefsStore((s) => s.nightModePreset);
+  const { shaderFile: displayShaderFile, frame } = useRenderSettings();
 
-  return useMemo(() => {
-    const isDarkMode = !LIGHT_THEMES.has(theme);
-    const isNightShader = usesNightModeBezel(shaderFile);
-    const nightConfig = NIGHT_PRESETS[nightModePreset];
-    const displayShaderFile =
-      liteMode && !isLiteRecommendedShader(shaderFile) ? getLiteRecommendedShader() : shaderFile;
-    return {
-      isDarkMode,
-      shaderFile,
-      displayShaderFile,
-      isNightShader,
-      /** The display-steps setting applies to the shader on screen (lite mode may swap it). */
-      pagesDisplaySteps: usesDisplayStepsPaging(displayShaderFile),
-      nightConfig,
-      dimFactor: isNightShader && nightModeEnabled ? nightConfig.dimFactor : isDarkMode ? 0.3 : 1.0,
-    };
-  }, [theme, liteMode, shaderFile, nightModeEnabled, nightModePreset]);
+  return useMemo(() => ({
+    isDarkMode: !LIGHT_THEMES.has(theme),
+    shaderFile,
+    displayShaderFile,
+    isNightShader: usesNightModeBezel(shaderFile),
+    /** The display-steps setting applies to the shader on screen (lite mode may swap it). */
+    pagesDisplaySteps: usesDisplayStepsPaging(displayShaderFile),
+    dimFactor: frame.dimFactor,
+  }), [theme, shaderFile, displayShaderFile, frame.dimFactor]);
 }
 
 /** Favourite / recent shaders that still exist in this build (stored ids can outlive a shader). */

@@ -3,6 +3,7 @@ import {
   getShaderCanvasSize,
   isHorizontalLayoutShader,
 } from '../../../utils/shaderVersion';
+import { effectivePixelRatio } from '../renderSettings';
 
 export interface PatternCanvasMetrics {
   width: number;
@@ -80,7 +81,7 @@ export function clampCanvasPixels(
  *   box, so the canvas maps 1:1 onto physical pixels at any zoom / DPR.
  * - Without it, CSS box × `devicePixelRatio` (no longer clamped to 2 — the
  *   clamp now applies to the resulting size instead).
- * - Lite mode renders at CSS resolution (power budget), as before.
+ * - A `dprCap` below the display's ratio (lite mode: 1, power budget) renders at that ratio.
  *
  * The result is capped by the device's `maxTextureDimension2D` and by
  * `MAX_CANVAS_PIXELS`. Returns null while the container has no area.
@@ -89,7 +90,7 @@ export function resolveCanvasBufferSize({
   box,
   aspect,
   devicePixelRatio,
-  liteMode,
+  dprCap,
   maxTextureDimension2D = DEFAULT_MAX_TEXTURE_DIMENSION_2D,
   maxPixels = MAX_CANVAS_PIXELS,
 }: {
@@ -97,13 +98,15 @@ export function resolveCanvasBufferSize({
   /** canvasMetrics.width / canvasMetrics.height */
   aspect: number;
   devicePixelRatio: number;
-  liteMode: boolean;
+  /** `RenderSettings.frame.dprCap` */
+  dprCap: number | null;
   maxTextureDimension2D?: number | undefined;
   maxPixels?: number;
 }): PatternCanvasMetrics | null {
   if (!(box.cssWidth > 0 && box.cssHeight > 0 && aspect > 0)) return null;
-  const device = !liteMode && box.deviceWidth && box.deviceHeight;
-  const scale = device || liteMode || !(devicePixelRatio > 0) ? 1 : devicePixelRatio;
+  const capped = dprCap !== null && devicePixelRatio > dprCap;
+  const device = !capped && box.deviceWidth && box.deviceHeight;
+  const scale = device ? 1 : effectivePixelRatio(devicePixelRatio, dprCap);
   const width = (device ? box.deviceWidth! : box.cssWidth) * scale;
   const height = (device ? box.deviceHeight! : box.cssHeight) * scale;
   // Fit the aspect inside the box, whole pixels.
