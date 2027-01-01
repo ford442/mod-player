@@ -35,7 +35,8 @@ export function PatternDisplayDebugPanel({
 
   return (
     <>
-      {!debugPanelOpen && (
+      {/* No handler (public builds) → no button: a dead one covered the page title on phones (#559). */}
+      {!debugPanelOpen && onOpenDebug && (
         <button
           onClick={onOpenDebug}
           className="fixed top-4 right-4 z-50 rounded-full border border-green-500/40 bg-black/80 px-3 py-1 text-sm text-green-300 shadow-lg hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-400"
