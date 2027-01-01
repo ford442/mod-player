@@ -102,6 +102,7 @@ npm run smoke:edge       # #564: zero-byte / truncated / oversized / 64-channel 
 npm run soak             # #564: 30 min playback + 50 loads + 50 shader switches at 1080p; judged on a real GPU only (docs/SOAK.md)
 npm run check:cache-headers -- <https://host/base/> # #564: a live host's headers vs the cache policy, printed curl-style (docs/DEPLOY.md)
 npm run smoke:fx:ci  # FX rack on headless Chrome (#453): bypass null, crossfade clicks, parity, character CPU (needs a preview on BASE_URL)
+npm run smoke:cross-browser # #590: load, play and console checks in Firefox and Playwright WebKit (not Safari; needs a preview on BASE_URL, docs/VISUAL_SMOKE.md)
 npm run smoke:export # Export Studio (#551): stems zip nulls against the mix, save-picker stream, cancel, peak memory (needs a preview on BASE_URL)
 npm run gen:irs      # Synthesize Opus IRs + PCM WAV fallbacks → public/ir/ + manifest (needs ffmpeg/libopus; outputs committed)
 npm run verify:irs   # IR files match the manifest and the synth spec (no ffmpeg; tests/build/irAssets.test.ts runs it)

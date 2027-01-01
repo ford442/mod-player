@@ -1,0 +1,75 @@
+name: Cross-browser smoke
+
+# Firefox and Playwright WebKit against the public build (#590, docs/VISUAL_SMOKE.md).
+# Not a required check yet: promote it after 10 consecutive green runs on main without retries.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cross-browser-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cross-browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Not ./.github/actions/setup-playwright: that installs Chromium only, and its cache key would
+      # restore a cache without these two browsers.
+      - name: Install Firefox and WebKit
+        run: npx playwright install --with-deps firefox webkit
+
+      # Without a sound server Firefox leaves the AudioContext `suspended`, so nothing plays.
+      - name: Start a sound server with a null sink
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+          pactl info
+
+      - name: Build and verify (/xm-player/, public)
+        run: npm run build:go:verify
+
+      # No `continue-on-error` here: it would keep `if: failure()` below from firing.
+      - name: Smoke Firefox and WebKit
+        run: |
+          VITE_APP_BASE_PATH=/xm-player/ npm run preview -- --port 4173 --strictPort --host 127.0.0.1 &
+          PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4173/xm-player/ >/dev/null; then break; fi
+            sleep 1
+          done
+          status=0
+          BASE_URL=http://127.0.0.1:4173/xm-player/ npm run smoke:cross-browser || status=$?
+          kill $PID 2>/dev/null || true
+          exit $status
+
+      - name: Upload report and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cross-browser-smoke
+          path: artifacts/cross-browser-smoke/
+          if-no-files-found: ignore
+          retention-days: 5

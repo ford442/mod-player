@@ -69,6 +69,7 @@
     "smoke:boundaries": "node scripts/boundary-smoke.mjs",
     "smoke:upgrade": "node scripts/upgrade-smoke.mjs",
     "smoke:release": "node scripts/release-smoke.mjs",
+    "smoke:cross-browser": "node scripts/cross-browser-smoke.mjs",
     "smoke:redeploy": "node scripts/redeploy-smoke.mjs",
     "smoke:edge": "node scripts/edge-case-smoke.mjs",
     "soak": "node scripts/soak.mjs",

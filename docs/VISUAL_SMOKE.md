@@ -223,6 +223,43 @@ The go profile needs its own build **without touching `build:go`**: `VITE_PUBLIC
 
 Determinism: `page.clock.install()` + `setFixedTime()` before navigation, the pattern pinned to row 8, adapter + two rAFs awaited. Every capture records its effective DPR, the canvas backing-store size and the context type. A full-page screenshot that Playwright cannot finish (software WebGPU can starve the compositor) falls back to CDP `captureBeyondViewport`; the method is recorded as `screenshotMethod` in `report.json`. Baselines stay a manual artifact: the screenshots are for people to look at, nothing diffs them. Findings go in `docs/planning/release-visual-audit.md`.
 
+## Firefox and WebKit (`smoke:cross-browser`, #590)
+
+Checks that a served build loads, plays and stays quiet in Playwright's Firefox and WebKit. Every other smoke here runs Chromium.
+
+**Playwright WebKit is not Safari.** It is a separate build of the engine with its own media stack, on any OS. A green run does not close the Safari row in `docs/releases/v1.0.0.md`; real Safari stays a manual release check.
+
+```bash
+npx playwright install --with-deps firefox webkit
+npm run build:go:verify
+VITE_APP_BASE_PATH=/xm-player/ npm run preview -- --port 4173 --host 127.0.0.1
+```
+
+```bash
+BASE_URL=http://127.0.0.1:4173/xm-player/ npm run smoke:cross-browser
+```
+
+On a machine without a sound card, start a sound server first. Without one, Firefox leaves the AudioContext `suspended` and "Play works" fails:
+
+```bash
+pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink
+```
+
+Each engine gets two passes in fresh contexts: `?renderer=html`, and the bare URL (the no-WebGPU path). Each pass checks that the page is isolated, the app and the default module load, a click on Play starts playback, the position rises by at least 4 s in a 5 s window, and there are no unexpected console errors or warnings. The window starts 3 s after Play because the UI extrapolates the playhead for up to 2 s over stalled audio. Expected console lines are in `ALLOW` in `scripts/cross-browser-smoke.mjs`, each with its reason.
+
+| Variable | Default | Notes |
+|----------|---------|--------|
+| `BASE_URL` | required | Served build, with the subpath |
+| `OUTPUT_DIR` | `./artifacts/cross-browser-smoke` | `report.json` and `<engine>-<pass>.png` |
+| `TIMEOUT` | `60000` | Page and module load timeout, ms |
+| `INJECT_FAULT` | none | `pause-worklet` (silences the worklet behind the UI; the position check must fail) or `console-error` (the console check must fail) |
+
+Any failed check exits 1. A browser that cannot launch is a failure, and the other engine still runs. `report.json` also records the audio path each pass took (shared position ring, position messages or ScriptProcessor).
+
+CI runs it in `.github/workflows/cross-browser.yml` and uploads the report and screenshots on failure. It is not a required check; promote it after 10 consecutive green runs on `main` without retries.
+
+---
+
 ## Manual WebGPU desktop checklist
 
 Run against **`npm run dev`** (DURA parity only logs in dev builds).
