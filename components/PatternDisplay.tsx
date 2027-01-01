@@ -383,41 +383,45 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
           {...(onSeek ? { onSeek } : {})}
         />
       ) : (
-        <div
-          className="relative max-w-full max-h-full"
-          style={{ width: 'fit-content', height: 'fit-content' }}
-        >
-          {needsDefaultVideo && (
-            <video
-              ref={bindDefaultVideoRef}
-              className="sr-only"
-              aria-hidden
-              playsInline
-              muted
-              loop
-              preload="auto"
+        // Sized in CSS from the container alone (index.css), never from the canvas backing store: the
+        // ResizeObserver in usePatternCanvasMetrics sizes the store from the container (#559).
+        <div className="pattern-canvas-fit">
+          <div
+            className="pattern-canvas-frame relative"
+            style={{ '--canvas-aspect': canvasMetrics.width / canvasMetrics.height } as React.CSSProperties}
+          >
+            {needsDefaultVideo && (
+              <video
+                ref={bindDefaultVideoRef}
+                className="sr-only"
+                aria-hidden
+                playsInline
+                muted
+                loop
+                preload="auto"
+              />
+            )}
+            <canvas
+              key={canvasGeneration}
+              ref={canvasRef}
+              data-shader-preview-source="true"
+              data-renderer={activeBackend}
+              width={canvasMetrics.width}
+              height={canvasMetrics.height}
+              onClick={handleCanvasClick}
+              className={`${padTopChannel && !usesBareCanvasChrome(shaderFile) ? 'rounded bg-black shadow-inner border border-black/50' : ''} cursor-pointer block`}
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             />
-          )}
-          <canvas
-            key={canvasGeneration}
-            ref={canvasRef}
-            data-shader-preview-source="true"
-            data-renderer={activeBackend}
-            width={canvasMetrics.width}
-            height={canvasMetrics.height}
-            onClick={handleCanvasClick}
-            className={`${padTopChannel && !usesBareCanvasChrome(shaderFile) ? 'rounded bg-black shadow-inner border border-black/50' : ''} cursor-pointer block`}
-            style={{ width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '100%', aspectRatio: `${canvasMetrics.width} / ${canvasMetrics.height}`, objectFit: 'contain' }}
-          />
-          <canvas
-            ref={glCanvasRef}
-            data-overlay-canvas="true"
-            width={canvasMetrics.width}
-            height={canvasMetrics.height}
-            className="absolute inset-0 pointer-events-none"
-            style={{ display: isOverlayActive ? 'block' : 'none', zIndex: 2, width: '100%', height: '100%' }}
-          />
-          {useWebGL2 && <WebGL2FallbackBadge />}
+            <canvas
+              ref={glCanvasRef}
+              data-overlay-canvas="true"
+              width={canvasMetrics.width}
+              height={canvasMetrics.height}
+              className="absolute inset-0 pointer-events-none"
+              style={{ display: isOverlayActive ? 'block' : 'none', zIndex: 2, width: '100%', height: '100%' }}
+            />
+            {useWebGL2 && <WebGL2FallbackBadge />}
+          </div>
         </div>
       )}
 

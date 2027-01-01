@@ -1,5 +1,5 @@
 import { useShallow } from 'zustand/react/shallow';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Header } from './Header';
 import { GlobalControlsBar } from './GlobalControlsBar';
 import { PerformanceStage } from './PerformanceStage';
@@ -13,6 +13,8 @@ import { moduleFormatsSummary } from '../utils/moduleFormats';
 import { usePlayerEngine } from '../hooks/usePlayerEngine';
 import { usePlayerUiStore } from '../store/playerUiStore';
 import { useDisplayShader } from '../hooks/usePlayerView';
+import { useRenderSettings } from '../store/renderSettingsStore';
+import { resolvePatternCanvasMetrics } from '../src/renderers/hooks/resolvePatternCanvasMetrics';
 
 export interface ChromeLayoutProps {
   /** See MainLayoutProps.studioDisplayHost — forwarded to PerformanceStage. */
@@ -21,7 +23,8 @@ export interface ChromeLayoutProps {
 
 /**
  * Invariant page tree: chrome wrappers stay mounted; PerformanceStage is always
- * child index 1. Stage mode is CSS (`data-stage-mode` on MainLayout), not a subtree swap.
+ * child index 1 of `.first-screen`, the header + stage + transport column that fits the
+ * viewport height (index.css, #559). Stage mode is CSS (`data-stage-mode` on MainLayout), not a subtree swap.
  * 3D mode is likewise CSS/overlay (App.tsx renders it as a sibling), never a subtree swap.
  */
 export function ChromeLayout({ studioDisplayHost = null }: ChromeLayoutProps = {}) {
@@ -30,24 +33,40 @@ export function ChromeLayout({ studioDisplayHost = null }: ChromeLayoutProps = {
   const { stageMode } = usePlayerUiStore(useShallow((s) => ({ stageMode: s.stageMode })));
   const [showMovingHead, setShowMovingHead] = useState(false);
   const { shaderFile } = useDisplayShader();
+  const { backend, shaderFile: renderedShader, liteMode } = useRenderSettings();
+  // Every picker shader is registered, so its size does not depend on the channel count / cell width.
+  const canvas = resolvePatternCanvasMetrics(renderedShader, 4, 120, liteMode);
 
   return (
     <div className="w-full max-w-[1280px]">
-      <div className="stage-chrome" aria-hidden={stageMode}>
-        <PanelBoundary name="controls" label="The header and controls">
-          <Header status={status} isModuleLoaded={isModuleLoaded} />
-          <GlobalControlsBar />
-        </PanelBoundary>
+      {/* The HTML grid keeps its content height; only a canvas is fitted. */}
+      <div
+        className="first-screen"
+        data-stage-fit={backend === 'html' ? 'content' : 'canvas'}
+        style={{
+          '--stage-aspect': canvas.width / canvas.height,
+          '--stage-natural-height': `${canvas.height}px`,
+        } as CSSProperties}
+      >
+        <div className="stage-chrome" aria-hidden={stageMode}>
+          <PanelBoundary name="controls" label="The header and controls">
+            <Header status={status} isModuleLoaded={isModuleLoaded} />
+            <GlobalControlsBar />
+          </PanelBoundary>
+        </div>
+
+        <VisualizerBoundary shaderFile={shaderFile}>
+          <PerformanceStage studioDisplayHost={studioDisplayHost} />
+        </VisualizerBoundary>
+
+        <div className="stage-chrome" aria-hidden={stageMode}>
+          <TransportBoundary>
+            <TransportBar />
+          </TransportBoundary>
+        </div>
       </div>
 
-      <VisualizerBoundary shaderFile={shaderFile}>
-        <PerformanceStage studioDisplayHost={studioDisplayHost} />
-      </VisualizerBoundary>
-
       <div className="stage-chrome" aria-hidden={stageMode}>
-        <TransportBoundary>
-          <TransportBar />
-        </TransportBoundary>
         <PanelBoundary name="side" label="The side panels">
           <SidePanelGrid />
         </PanelBoundary>
