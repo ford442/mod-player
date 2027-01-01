@@ -5,7 +5,7 @@
 
 import { useRef, useEffect, useCallback, useState } from 'react';
 import type React from 'react';
-import { buildVertexShader, buildFragmentShader } from './webGLShaders';
+import { buildVertexShader, buildOverlayFragmentShader } from './webGLShaders';
 import { ChannelShadowState, PatternMatrix, PlaybackState } from '../types';
 import { packPatternMatrixHighPrecision } from '../utils/gpuPacking';
 import {
@@ -24,6 +24,7 @@ import { resolveOverlayLayout, horizontalPadRowRemapEnabled } from '../utils/ove
 import { versionedAssetUrl } from '../utils/assetUrl';
 import { createLogger } from '../utils/log';
 import { watchWebGLContextLoss } from '../utils/webglContext';
+import { effectivePixelRatio } from '../src/renderers/renderSettings';
 
 const glLog = createLogger('WebGL');
 
@@ -50,6 +51,12 @@ export interface WebGLOverlayParams {
   bloomIntensity?: number;
   playbackStateRef?: React.MutableRefObject<PlaybackState>;
   stepsLength?: number;
+  dprCap: number | null;
+  /**
+   * `RenderSettings.webgl.overlay`. Read when the context is created; it never needs re-creating,
+   * because the only runtime input is lite mode and the overlay is off there.
+   */
+  contextAttributes: WebGLContextAttributes;
 }
 
 type DebugInfo = {
@@ -127,7 +134,7 @@ export function useWebGLOverlay(
 
     let gl: WebGL2RenderingContext | null = null;
     try {
-      gl = glCanvasRef.current.getContext('webgl2', { alpha: true, premultipliedAlpha: false });
+      gl = glCanvasRef.current.getContext('webgl2', paramsRef.current.contextAttributes);
       if (!gl) {
         console.error('❌ Failed to get WebGL2 context');
         glLog.groupEnd();
@@ -167,7 +174,7 @@ export function useWebGLOverlay(
 
     // --- FRAGMENT SHADER ---
     // Three-LED unified lens cap ported from v0.50 WGSL
-    const fsSource = buildFragmentShader(useNoteSustainTailMode, isV021);
+    const fsSource = buildOverlayFragmentShader(useNoteSustainTailMode, isV021);
 
     const createShader = (type: number, src: string, name: string) => {
       try {
@@ -549,7 +556,7 @@ export function useWebGLOverlay(
         gl.uniform2f(uniforms.u_offset, 0.0, 0.0);
       }
 
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelRatio = effectivePixelRatio(window.devicePixelRatio, p.dprCap);
       const capScale = calculateCapScale(effectiveCellW, effectiveCellH, pixelRatio);
 
       if (uniforms.u_cellSize != null) gl.uniform2f(uniforms.u_cellSize, effectiveCellW, effectiveCellH);
@@ -562,7 +569,7 @@ export function useWebGLOverlay(
       uniformVals['GRID_RECT'] = `${GRID_RECT.x.toFixed(3)}, ${GRID_RECT.y.toFixed(3)}, ${GRID_RECT.w.toFixed(3)}, ${GRID_RECT.h.toFixed(3)}`;
 
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.blendFunc(gl.ONE, gl.ONE); // premultiplied, additive
 
       const totalInstances = overlayLayout.overlayTotalInstances;
 

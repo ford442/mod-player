@@ -23,12 +23,15 @@ describe('opt-in WebGL2 fallback wiring (#462)', () => {
   const glRenderer = read('src/renderers/webgl2/WebGL2PatternRenderer.ts');
   const webgpuHook = read('hooks/useWebGPURender.ts');
 
-  it('swaps backend in place: one pattern <canvas>, never keyed, so the backend swap cannot remount it', () => {
+  it('swaps backend in place: one pattern <canvas>, never keyed by backend, so the swap cannot remount it', () => {
     expect(patternDisplay.match(/ref=\{canvasRef\}/g)).toHaveLength(1);
     const tag = patternDisplay.match(/<canvas\s[^>]*?ref=\{canvasRef\}[\s\S]*?\/>/)?.[0] ?? '';
     expect(tag).toContain('data-shader-preview-source="true"');
     expect(tag).toContain('data-renderer={activeBackend}');
-    expect(tag).not.toMatch(/\bkey=/);
+    // The only key is the context generation (#586): it follows the WebGL2 creation attributes, never
+    // the backend — tests/unit/renderSettings.test.ts holds that rule.
+    expect(tag.match(/\bkey=\{[^}]*\}/g)).toEqual(['key={canvasGeneration}']);
+    expect(patternDisplay).toContain('useWebGLCanvasGeneration(useWebGL2, settings.webgl.pattern)');
   });
 
   it('PerformanceStage still keys PatternDisplay by shader (why the opt-in must be module state)', () => {
@@ -90,7 +93,8 @@ describe('opt-in WebGL2 fallback wiring (#462)', () => {
 
   it('WebGL2 keeps the readPixels() contract and bloom passes replace (not add to) their targets', () => {
     // #492: the per-frame preserve copy is only paid under automation / ?debug=readback.
-    expect(glRenderer).toMatch(/preserveDrawingBuffer:\s*options\.preserveDrawingBuffer \?\? wantsDrawingBufferReadback\(\)/);
+    // The value is resolved into RenderSettings; the renderer only applies it (#586).
+    expect(glRenderer).toContain("getContext('webgl2', options.contextAttributes)");
     expect(glRenderer).not.toMatch(/preserveDrawingBuffer:\s*true/);
     const composite = bloom.slice(bloom.indexOf('compositeToScreen()'), bloom.indexOf('private runBlur'));
     expect(composite.indexOf('gl.disable(gl.BLEND)')).toBeGreaterThan(-1);

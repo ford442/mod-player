@@ -14,7 +14,6 @@ import { setCurrentPatternRenderer } from '../src/renderers/global';
 import { BloomPostProcessor } from '../utils/bloomPostProcessor';
 import { MODULE_FILE_ACCEPT } from '../utils/moduleFormats';
 import {
-  WEBGL_HYBRID_SHADERS,
   supportsStepsLength,
   usesPadTopChannel,
   usesBareCanvasChrome,
@@ -22,7 +21,7 @@ import {
   isHorizontalLayoutShader,
 } from '../utils/shaderVersion';
 import { PatternDisplayDebugPanel } from './PatternDisplayDebugPanel';
-import { usePatternRendererBackend } from '../src/renderers/hooks/usePatternRendererBackend';
+import { useWebGLCanvasGeneration } from '../src/renderers/webgl2/useWebGLCanvasGeneration';
 import { usePatternCanvasMetrics } from '../src/renderers/hooks/usePatternCanvasMetrics';
 import { useVideoPatternSource } from '../src/renderers/hooks/useVideoPatternSource';
 import { usePatternBloom } from '../src/renderers/hooks/usePatternBloom';
@@ -31,19 +30,23 @@ import { usePatternRenderLoop } from '../src/renderers/hooks/usePatternRenderLoo
 import { useThrottledDebugInfo } from '../src/renderers/hooks/useThrottledDebugInfo';
 import { useBackendDebugInfo } from '../src/renderers/hooks/useBackendDebugInfo';
 import { registerFaultContext } from '../utils/faultReport';
-import { DEFAULT_DISPLAY_STEPS, type DisplaySteps } from '../utils/displaySteps';
+import { refreshRendererBackend, useRenderSettings } from '../store/renderSettingsStore';
+import { useShaderPrefsStore } from '../store/shaderPrefsStore';
 import { DisplayStepsOverlaySelect } from './DisplayStepsControl';
 
 const DEFAULT_CHANNELS = 4;
 
 const INITIAL_DEBUG_INFO: DebugInfo = { layoutMode: 'NONE', errors: [], uniforms: {} };
 
+/**
+ * Content and callbacks only. Everything about *how* the pattern is rendered comes from the one
+ * `RenderSettings` value (`useRenderSettings`), so no backend can be handed a different copy.
+ */
 interface PatternDisplayProps {
   matrix: PatternMatrix | null;
   playheadRow: number;
   cellWidth?: number;
   cellHeight?: number;
-  shaderFile?: string;
   isPlaying?: boolean;
   bpm?: number;
   timeSec?: number;
@@ -55,8 +58,6 @@ interface PatternDisplayProps {
   activeChannels?: number[];
   isModuleLoaded?: boolean;
   externalVideoSource?: HTMLVideoElement | HTMLImageElement | null;
-  bloomIntensity?: number;
-  bloomThreshold?: number;
   volume?: number;
   pan?: number;
   isLooping?: boolean;
@@ -68,36 +69,17 @@ interface PatternDisplayProps {
   onVolumeChange?: (volume: number) => void;
   onPanChange?: (pan: number) => void;
   totalRows?: number;
-  dimFactor?: number;
   analyserNode?: AnalyserNode | null;
   playbackStateRef?: React.MutableRefObject<PlaybackState>;
   channelStatesRef?: React.MutableRefObject<ChannelShadowState[]>;
   oscBufferRef?: React.MutableRefObject<Float32Array | null>;
   audioReactiveRef?: React.MutableRefObject<Float32Array | null>;
-  reactiveMode?: boolean;
   debugPanelOpen?: boolean;
   onCloseDebug?: () => void;
   onOpenDebug?: () => void;
   syncDebug?: SyncDebugInfo;
-  colorPalette?: number;
-  paletteMode?: number;
   highlightInstrument?: number;
   instrumentPalette?: Uint8Array;
-  chassisDark?: boolean;
-  /** Display steps (utils/displaySteps.ts); uncontrolled (local, default 64) when omitted. */
-  stepsLength?: DisplaySteps;
-  onStepsLengthChange?: (steps: DisplaySteps) => void;
-  nightModeEnabled?: boolean;
-  nightPreset?: number;
-  vignetteStrength?: number;
-  filmGrain?: number;
-  invertMix?: number;
-  crtEnabled?: boolean;
-  /** Damp bloom pulse and playhead animation (honours prefers-reduced-motion). */
-  reducedMotion?: boolean;
-  /** Raise LED on/off luminance contrast (brighter cores, darker chassis floor). */
-  highContrast?: boolean;
-  liteMode?: boolean;
   editMode?: boolean;
   onSequencerCellEdit?: (row: number, channel: number) => void;
 }
@@ -107,7 +89,6 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
   playheadRow,
   cellWidth = 120,
   cellHeight = 24,
-  shaderFile = 'patternv0.40.wgsl',
   isPlaying = false,
   bpm = 120,
   timeSec = 0,
@@ -119,8 +100,6 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
   activeChannels = [],
   isModuleLoaded = false,
   externalVideoSource = null,
-  bloomIntensity = 1.0,
-  bloomThreshold = 0.8,
   volume = 0.5,
   pan = 0.0,
   isLooping = false,
@@ -132,57 +111,46 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
   onVolumeChange,
   onPanChange,
   totalRows,
-  dimFactor = 1.0,
   analyserNode,
   playbackStateRef,
   channelStatesRef,
   oscBufferRef,
   audioReactiveRef,
-  reactiveMode = true,
   debugPanelOpen = false,
   onCloseDebug,
   onOpenDebug,
   syncDebug,
-  colorPalette = 0,
-  paletteMode = 0,
   highlightInstrument = 0,
   instrumentPalette,
-  stepsLength: stepsLengthProp,
-  onStepsLengthChange,
-  chassisDark = false,
-  nightModeEnabled = false,
-  nightPreset = 0,
-  vignetteStrength = 0.0,
-  filmGrain = 0.0,
-  invertMix = 0.0,
-  crtEnabled = false,
-  reducedMotion = false,
-  highContrast = false,
-  liteMode = false,
   editMode = false,
   onSequencerCellEdit,
 }) => {
+  const settings = useRenderSettings();
+  const {
+    backend: activeBackend, shaderFile, liteMode, overlayActive: isOverlayActive,
+    nightModeActive, crtEnabled, frame: frameSettings,
+  } = settings;
+  const setStepsLength = useShaderPrefsStore((s) => s.setStepsLength);
+  useEffect(() => refreshRendererBackend(), []);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const bloomRef = useRef<BloomPostProcessor | null>(null);
   const gpuDeviceRef = useRef<GPUDevice | null>(null);
 
-  const themeBlendRef = useRef<number>(nightModeEnabled ? 1.0 : 0.0);
-  const nightModeTargetRef = useRef<number>(nightModeEnabled ? 1.0 : 0.0);
-  nightModeTargetRef.current = nightModeEnabled ? 1.0 : 0.0;
+  const themeBlendRef = useRef<number>(nightModeActive ? 1.0 : 0.0);
+  const nightModeTargetRef = useRef<number>(nightModeActive ? 1.0 : 0.0);
+  nightModeTargetRef.current = nightModeActive ? 1.0 : 0.0;
 
   const crtEnabledRef = useRef<boolean>(crtEnabled);
   crtEnabledRef.current = crtEnabled;
 
   const [webgpuAvailable, setWebgpuAvailable] = useState(true);
-  const { activeBackend, setActiveBackend, webgl2Available, setWebgl2Available } =
-    usePatternRendererBackend(webgpuAvailable);
+  const [webgl2Available, setWebgl2Available] = useState(true);
 
   const [localTime, setLocalTime] = useState(0);
   const [invertChannels, setInvertChannels] = useState(false);
-  const [localStepsLength, setLocalStepsLength] = useState<DisplaySteps>(DEFAULT_DISPLAY_STEPS);
-  const stepsLength = stepsLengthProp ?? localStepsLength;
 
   // Frame loops report debug info every frame; this keeps it in a ref and only
   // re-renders (≤4 Hz) while the debug panel is open.
@@ -201,7 +169,7 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
   const useWebGPU = activeBackend === 'webgpu';
   const useWebGL2 = activeBackend === 'webgl2';
   const useHTML = activeBackend === 'html';
-  const isOverlayActive = useWebGPU && !liteMode && WEBGL_HYBRID_SHADERS.has(shaderFile);
+  const canvasGeneration = useWebGLCanvasGeneration(useWebGL2, settings.webgl.pattern);
 
   // Resolved backend + why, surfaced in DebugInfo.uniforms (debug panel) for every backend.
   const backendReason = useWebGL2
@@ -227,6 +195,7 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
     numChannels,
     cellWidth,
     liteMode,
+    dprCap: frameSettings.dprCap,
     gpuDeviceRef,
   });
 
@@ -248,59 +217,34 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
     ...(onFileSelected ? { onFileSelected } : {}),
   });
 
-  const renderParamsRef = useRef<WebGPURenderParams>({
+  const renderParams: WebGPURenderParams = {
+    ...frameSettings,
     matrix, channels, padTopChannel, isPlaying, bpm, timeSec, tickOffset,
     beatPhase, grooveAmount, kickTrigger, activeChannels, isModuleLoaded,
-    bloomIntensity, bloomThreshold, dimFactor, volume, pan, isLooping,
+    volume, pan, isLooping,
     invertChannels, clickedButton, cellWidth, cellHeight, playheadRow,
     localTime, isHorizontal, externalVideoSource: effectiveVideoSource,
     canvasMetrics,
-    colorPalette,
-    paletteMode,
     highlightInstrument,
     instrumentPalette,
-    stepsLength,
-    chassisDark,
-    vignetteStrength, filmGrain, invertMix, nightPreset,
     themeBlend: themeBlendRef.current,
-    reactiveMode,
-    reducedMotion,
-    highContrast,
-    ...(audioReactiveRef ? { audioReactiveRef } : {}),
-    ...(totalRows !== undefined ? { totalRows } : {}),
-    ...(playbackStateRef ? { playbackStateRef } : {}),
-    ...(channelStatesRef ? { channelStatesRef } : {}),
-    ...(oscBufferRef ? { oscBufferRef } : {}),
-  });
-  renderParamsRef.current = {
-    matrix, channels, padTopChannel, isPlaying, bpm, timeSec, tickOffset,
-    beatPhase, grooveAmount, kickTrigger, activeChannels, isModuleLoaded,
-    bloomIntensity, bloomThreshold, dimFactor, volume, pan, isLooping,
-    invertChannels, clickedButton, cellWidth, cellHeight, playheadRow,
-    localTime, isHorizontal, externalVideoSource: effectiveVideoSource,
-    canvasMetrics,
-    colorPalette,
-    paletteMode,
-    highlightInstrument,
-    instrumentPalette,
-    stepsLength,
-    chassisDark,
-    vignetteStrength, filmGrain, invertMix, nightPreset,
-    themeBlend: themeBlendRef.current,
-    reactiveMode,
-    reducedMotion,
-    highContrast,
     ...(audioReactiveRef ? { audioReactiveRef } : {}),
     ...(totalRows !== undefined ? { totalRows } : {}),
     ...(playbackStateRef ? { playbackStateRef } : {}),
     ...(channelStatesRef ? { channelStatesRef } : {}),
     ...(oscBufferRef ? { oscBufferRef } : {}),
   };
+  const renderParamsRef = useRef(renderParams);
+  renderParamsRef.current = renderParams;
 
   const { drawWebGL } = useWebGLOverlay(glCanvasRef, {
     shaderFile, matrix, padTopChannel, isOverlayActive,
     invertChannels, playheadRow, cellWidth, cellHeight,
-    channels, bloomIntensity, stepsLength,
+    channels,
+    bloomIntensity: frameSettings.bloomIntensity,
+    stepsLength: frameSettings.stepsLength,
+    dprCap: frameSettings.dprCap,
+    contextAttributes: settings.webgl.overlay,
     ...(playbackStateRef ? { playbackStateRef } : {}),
     ...(channelStatesRef ? { channelStatesRef } : {}),
   }, setDebugInfo);
@@ -322,6 +266,8 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
     liteMode,
     crtEnabledRef,
     useWebGL2,
+    settings.webgl.pattern,
+    canvasGeneration,
   );
 
   const { debugBloomLayer } = usePatternBloom({
@@ -330,7 +276,7 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
     shaderFile,
     gpuReady,
     useWebGPU,
-    liteMode,
+    bloomEnabled: settings.bloomEnabled,
     gpuDevRef,
     canvasOutput,
   });
@@ -372,7 +318,7 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
     useWebGPU,
     useHTML,
     isOverlayActive,
-    nightModeEnabled,
+    nightModeEnabled: nightModeActive,
     ...(analyserNode !== undefined ? { analyserNode } : {}),
     crtEnabledRef,
     themeBlendRef,
@@ -421,8 +367,8 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
           every paging shader gets the toolbar's DisplayStepsControl. */}
       {supportsStepsLength(shaderFile) && (
         <DisplayStepsOverlaySelect
-          value={stepsLength}
-          onChange={onStepsLengthChange ?? setLocalStepsLength}
+          value={frameSettings.stepsLength}
+          onChange={setStepsLength}
         />
       )}
 
@@ -453,6 +399,7 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
             />
           )}
           <canvas
+            key={canvasGeneration}
             ref={canvasRef}
             data-shader-preview-source="true"
             data-renderer={activeBackend}
@@ -558,7 +505,6 @@ export const PatternDisplay: React.FC<PatternDisplayProps> = ({
         {...(onCloseDebug ? { onCloseDebug } : {})}
         {...(onOpenDebug ? { onOpenDebug } : {})}
         activeBackend={activeBackend}
-        setActiveBackend={setActiveBackend}
         debugInfo={debugInfo}
         {...(syncDebug ? { syncDebug } : {})}
         debugBloomLayer={debugBloomLayer}

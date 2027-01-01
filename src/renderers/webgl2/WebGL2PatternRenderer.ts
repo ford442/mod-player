@@ -20,8 +20,9 @@ import { versionedAssetUrl } from '../../../utils/assetUrl';
 import { CHASSIS_VERTEX, CHASSIS_FRAGMENT } from './shaders/chassis';
 import { buildVertexShader, buildPatternFragmentShader } from './shaders/pattern';
 import { WebGL2Bloom } from './WebGL2Bloom';
+import { effectivePixelRatio } from '../renderSettings';
 import { debugModeToUniform, createDebugConfig } from './debugModes';
-import { wantsDrawingBufferReadback, watchWebGLContextLoss } from '../../../utils/webglContext';
+import { releaseWebGLContext, watchWebGLContextLoss } from '../../../utils/webglContext';
 
 const DEFAULT_ROWS = 64;
 const DEFAULT_CHANNELS = 4;
@@ -68,11 +69,10 @@ function linkProgram(gl: WebGL2RenderingContext, vs: WebGLShader, fs: WebGLShade
 
 export interface WebGL2RendererInitOptions {
   /**
-   * Keep the drawing buffer after compositing, so a `readPixels()` from a later task sees the
-   * last frame. Costs a full-buffer copy per frame — defaults to `wantsDrawingBufferReadback()`
-   * (automation / `?debug=readback` only).
+   * `RenderSettings.webgl.pattern`. Ignored by the browser when the canvas already has its context:
+   * different attributes need a new canvas.
    */
-  preserveDrawingBuffer?: boolean;
+  contextAttributes: WebGLContextAttributes;
   /** The GL context was lost: frames are skipped (no GL calls) until it is restored. */
   onContextLost?: () => void;
   /**
@@ -124,23 +124,16 @@ export class WebGL2PatternRenderer {
   private lastTimeSec = 0;
   /** Last matrix uploaded to the cell texture — repack only when it (or its shape) changes. */
   private uploadedCells: { matrix: PatternMatrix; padTop: boolean; cols: number; rows: number } | null = null;
-  private options: WebGL2RendererInitOptions = {};
+  private options: WebGL2RendererInitOptions | null = null;
   private unwatchContext: (() => void) | null = null;
   private contextLost = false;
   private contextStats = { losses: 0, restores: 0, frames: 0 };
   /** Lens-cap image: loaded once, uploaded into every new cap texture (init and each restore). */
   private capImage: HTMLImageElement | null = null;
 
-  init(canvas: HTMLCanvasElement, shaderFile: string, options: WebGL2RendererInitOptions = {}): boolean {
+  init(canvas: HTMLCanvasElement, shaderFile: string, options: WebGL2RendererInitOptions): boolean {
     this.destroy();
-    const gl = canvas.getContext('webgl2', {
-      alpha: false,
-      premultipliedAlpha: false,
-      antialias: true,
-      // Only automation reads pixels after the frame was composited (#346 smoke guard); everyone
-      // else skips the per-frame copy.
-      preserveDrawingBuffer: options.preserveDrawingBuffer ?? wantsDrawingBufferReadback(),
-    });
+    const gl = canvas.getContext('webgl2', options.contextAttributes);
     if (!gl) return false;
 
     this.gl = gl;
@@ -178,7 +171,7 @@ export class WebGL2PatternRenderer {
     this.contextStats.losses += 1;
     // The objects died with the context; deleting them later would only raise GL errors.
     this.forgetResources();
-    this.options.onContextLost?.();
+    this.options?.onContextLost?.();
   }
 
   private handleContextRestored(): void {
@@ -198,7 +191,7 @@ export class WebGL2PatternRenderer {
       this.deleteResources(gl);
       this.forgetResources();
     }
-    this.options.onContextRestored?.(error);
+    this.options?.onContextRestored?.(error);
   }
 
   isContextLost(): boolean {
@@ -537,7 +530,7 @@ export class WebGL2PatternRenderer {
     gl.bindTexture(gl.TEXTURE_2D, res.capTexture);
     if (u.u_capTexture) gl.uniform1i(u.u_capTexture, 2);
 
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelRatio = effectivePixelRatio(window.devicePixelRatio, params.dprCap ?? null);
     uniformVals['capScale'] = calculateCapScale(effectiveCellW, effectiveCellH, pixelRatio).toFixed(1);
     uniformVals['GRID_RECT'] = `${GRID_RECT.x}, ${GRID_RECT.y}, ${GRID_RECT.w}, ${GRID_RECT.h}`;
     uniformVals['renderer'] = 'webgl2';
@@ -614,17 +607,22 @@ export class WebGL2PatternRenderer {
     this.uploadedCells = null;
   }
 
-  destroy(): void {
+  /**
+   * `releaseContext` gives the context itself back too — for a canvas that has left the page, never
+   * for one a new session will reuse.
+   */
+  destroy({ releaseContext = false }: { releaseContext?: boolean } = {}): void {
     this.unwatchContext?.();
     this.unwatchContext = null;
     const gl = this.gl;
     if (gl && !this.contextLost && !gl.isContextLost()) this.deleteResources(gl);
+    if (releaseContext) releaseWebGLContext(gl);
     this.forgetResources();
     if (this.capImage) this.capImage.onload = null;
     this.capImage = null;
     this.gl = null;
     this.canvas = null;
-    this.options = {};
+    this.options = null;
     this.contextLost = false;
   }
 }

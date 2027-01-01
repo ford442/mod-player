@@ -145,7 +145,7 @@ describe('canvas configure() — once per device / format (#492)', () => {
 
   /** Resize the way usePatternCanvasMetrics does, then draw a frame. */
   function resizeAndDraw(renderer: WebGPURenderer, box: Parameters<typeof resolveCanvasBufferSize>[0]['box'], dpr: number) {
-    const size = resolveCanvasBufferSize({ box, aspect: 1, devicePixelRatio: dpr, liteMode: false })!;
+    const size = resolveCanvasBufferSize({ box, aspect: 1, devicePixelRatio: dpr, dprCap: null })!;
     (canvas as { width: number }).width = size.width;
     (canvas as { height: number }).height = size.height;
     renderer.renderFrame(canvas, params());

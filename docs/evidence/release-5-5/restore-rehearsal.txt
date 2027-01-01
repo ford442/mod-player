@@ -126,10 +126,44 @@ Snapshot <snapshot>/go-live-2026-09-07.tar.gz verified
 36 file(s) to restore on go.1ink.us (0 need the two-pass upload)
   upload .htaccess
   upload _headers
+## Live dry run (docs/DEPLOY.md "Rollback"): NOT RUN
+$ python3 scripts/restore.py --site go --from <archive> --dry-run
+It lists the live site's files through the storage API before planning. This session was not authorized to make
+that listing, so there is no plan against production. The owner has to run it before deploying.
+
+## Offline stand-in for the dry run
+The same restore.main() with --dry-run, with sockets disabled and a local directory standing in for the live host:
+sizes and bytes come from that directory, dot-files are unreadable, and .html files carry a deploy stamp.
+It exercises verification and planning only. It says nothing about the real host or the upload service.
+
+### A. Archive of what is live (the RC) against a live site serving the RC
+Snapshot /tmp/rc.tar.gz verified
+2 file(s) to restore on go.1ink.us (1 need the two-pass upload)
+  pad    .htaccess
+  upload index.html
+DRY RUN: nothing uploaded.
+(matches DEPLOY.md: only .htaccess, plus index.html because a deploy stamps it)
+
+### B. Roll back to the old stand-in (rebuilt from cac3245, NOT the production snapshot) while the RC is live
+Snapshot <scratch>/old-standin.tar.gz verified
+52 file(s) to restore on go.1ink.us (0 need the two-pass upload)
+  upload .htaccess
+  upload _headers
+  upload assets/App3DView-BHLr6IW6.js
+  upload assets/index-BAID-Z5k.css
+  upload assets/index-DDZmuua4.js
+  upload assets/openmpt-export.worker-DXP74_qF.js
+  upload assets/openmpt-parser.worker-D3gnb1C1.js
+  upload assets/three-r3f-DMhcPZuC.js
+  upload bezel-square.png
+  upload bezel.png
   upload clouds.mp4
   upload icon-192.png
   upload icon-512.png
   upload index.html
+  upload libmpt/README.md
+  upload libmpt/libopenmpt.wasm
+  upload libmpt/libopenmptjs.js
   upload manifest.json
   upload shaders/bloom_composite.wgsl
   upload shaders/bloom_composite_layered.wgsl
@@ -158,6 +192,12 @@ Snapshot <snapshot>/go-live-2026-09-07.tar.gz verified
   upload sw.js
   upload unlit-button-2.png
   upload version.json
+  upload unlit-buttons.png
+  upload version.json
   upload worklets/README.md
+  upload worklets/libopenmpt-audioworklet.js
+  upload worklets/native-bridge-processor.js
+  upload worklets/openmpt-native.ww.js
   upload worklets/openmpt-worklet.js
+  upload worklets/worklet-protocol-constants.js
 DRY RUN: nothing uploaded.

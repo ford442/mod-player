@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useWebGLOverlay, type WebGLOverlayParams } from '../../hooks/useWebGLOverlay';
+import { buildOverlayFragmentShader } from '../../hooks/webGLShaders';
 import { createFakeCanvas, FakeImage, type FakeCanvas } from '../helpers/fakeWebGL2';
+import { resolveWebGLContextAttributes } from '../../utils/webglContext';
 import { makeMatrix } from '../helpers/patternMatrix';
 
 /**
@@ -105,6 +107,8 @@ function mountOverlay(fc: FakeCanvas) {
     channels: [],
     bloomIntensity: 1,
     stepsLength: 32,
+    dprCap: null,
+    contextAttributes: resolveWebGLContextAttributes('overlay', { powerPreference: 'high-performance', readback: false }),
   };
   const hook = renderHook(() => useWebGLOverlay(glCanvasRef, params, setDebugInfo as never));
   return { hook, params, debug: () => debug };
@@ -129,6 +133,14 @@ afterEach(() => {
 });
 
 describe('useWebGLOverlay context loss → restore (#492)', () => {
+  it('creates its context with the attributes from RenderSettings, and blends premultiplied', () => {
+    const fc = createFakeCanvas();
+    const { params } = mountOverlay(fc);
+    expect(fc.getContext.mock.calls[0]).toEqual(['webgl2', params.contextAttributes]);
+    const fs = buildOverlayFragmentShader(true, false);
+    expect(fs).toContain('fragColor = vec4(clamp(fragColor.rgb, 0.0, 1.0) * fragColor.a * coverage, coverage);');
+  });
+
   it('lost: preventDefault, the overlay stops issuing GL calls, one warn, debug entry', () => {
     const fc = createFakeCanvas();
     const { hook, debug } = mountOverlay(fc);

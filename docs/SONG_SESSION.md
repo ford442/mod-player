@@ -10,11 +10,14 @@ API: `utils/songSession.ts` (`readSongSession`, `updateSongSession`,
 | Field | Written by | Notes |
 |---|---|---|
 | `shader` | `store/shaderPrefsStore.ts` `selectShader` | restored when the fingerprint lands |
+| `displaySteps`, `bloomPreset`, `nightModeEnabled`, `nightModePreset`, `crtEnabled` | their setters in `store/shaderPrefsStore.ts` | #586; optional, absent = never changed for this song (the current look carries over). Validated and restored with `shader`; a field changed while the song loads is not overwritten |
 | FX override | `store/fxStore.ts` (unchanged format) | same fingerprint, own storage |
 | `channelMask` | reserved for the mixer (#512) | nothing writes it yet |
 | `lastPosition` | `recordSongPosition` | not wired to the transport yet; no restore |
 
-Global preferences (last shader, favorites, theme) stay in localStorage. Do not
+Global preferences (last shader, favorites, theme) stay in localStorage. The renderer
+backend, lite mode and the accessibility settings belong to the device or the user, not the
+song, so they are not saved here. Do not
 add per-song localStorage keys: put the field on `SongSession`.
 
 **Legacy migration.** The old key was `xasm1_module_shader_<hex of first 16

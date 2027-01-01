@@ -7,8 +7,9 @@
  *
  * Scenario 1  opt-in WebGL2 pattern renderer (`?webgl2=1`, Chromium without WebGPU)
  * Scenario 2  hybrid WebGL overlay over the WebGPU canvas (shader v0.40, `?lite=0`)
+ * Scenario 3  a changed context attribute (#586): lite mode toggled in a WebGL2 session
  *
- * Each scenario: frames are drawing → `WEBGL_lose_context.loseContext()` → the app warns once and
+ * Scenarios 1 and 2: frames are drawing → `WEBGL_lose_context.loseContext()` → the app warns once and
  * issues no draw calls while lost → `restoreContext()` → draw calls resume, the canvas has real
  * pixels again, no WebGL INVALID_* errors → a second lose/restore cycle recovers too.
  *
@@ -17,13 +18,13 @@
  * `window.currentPatternRenderer.readPixels()` (preserveDrawingBuffer is on under automation —
  * also asserted); scenario 2 reads right after the overlay's own draw, inside the same task.
  *
- * Env: BASE_URL (default http://localhost:4173), SCENARIOS (default "1,2"), TIMEOUT_MS (default 90000).
+ * Env: BASE_URL (default http://localhost:4173), SCENARIOS (default "1,2,3"), TIMEOUT_MS (default 90000).
  */
 import { DEFAULT_CHROME_ARGS, launchBrowser, openPage, waitForFunction, evaluate } from './lib/browser-launch.mjs';
 
 const BASE_URL = (process.env.BASE_URL ?? 'http://localhost:4173').replace(/\/$/, '');
 const TIMEOUT = Number(process.env.TIMEOUT_MS ?? 90000);
-const SCENARIOS = new Set((process.env.SCENARIOS ?? '1,2').split(',').map((s) => s.trim()));
+const SCENARIOS = new Set((process.env.SCENARIOS ?? '1,2,3').split(',').map((s) => s.trim()));
 /** While lost, the render loop keeps ticking (rAF) — this long with zero draw calls = paused. */
 const LOST_WINDOW_MS = 1000;
 /** Draw calls after `restoreContext()` that count as "resumed", and how long to wait for them. */
@@ -37,6 +38,8 @@ const NO_WEBGPU_ARGS = DEFAULT_CHROME_ARGS.filter(
 const PATTERN_CANVAS = 'canvas[data-shader-preview-source="true"]';
 const OVERLAY_CANVAS = 'canvas[data-overlay-canvas="true"]';
 const HYBRID_SHADER = 'patternv0.40.wgsl';
+/** Lite-recommended: stays on screen when lite mode is toggled. */
+const LITE_SHADER = 'patternv0.21.wgsl';
 /** Chromium reports GL errors as console warnings ("WebGL: INVALID_OPERATION: …", "GL_INVALID_…"). */
 const GL_ERROR = /INVALID_(OPERATION|VALUE|ENUM|FRAMEBUFFER_OPERATION)|GL_OUT_OF_MEMORY|GL error/;
 
@@ -260,8 +263,45 @@ async function scenarioOverlay() {
   }
 }
 
-const runners = { 1: scenarioPattern, 2: scenarioOverlay };
-for (const id of ['1', '2']) {
+/**
+ * Lite mode changes `powerPreference`, a creation attribute: the session must move to a new canvas
+ * (the shader is a lite one, so nothing else remounts it), free the old context and keep settings.
+ */
+async function scenarioAttributeChange() {
+  const seed = { xasm1_last_shader: JSON.stringify(LITE_SHADER), xasm1_display_steps: '32' };
+  const { page, messages, close } = await boot(`3 attribute change (${LITE_SHADER})`, NO_WEBGPU_ARGS, '?webgl2=1&lite=0&debug=log', seed);
+  try {
+    await waitForFunction(page, () => (window.__glProbes.pattern?.draws ?? 0) > 0, { timeout: TIMEOUT });
+    const attrs = () => evaluate(page, () => window.__glProbes.pattern.gl.getContextAttributes());
+    const before = await attrs();
+    check('full mode: high-performance, no MSAA, opaque', before.powerPreference === 'high-performance'
+      && before.antialias === false && before.alpha === false, JSON.stringify(before));
+    const steps = () => evaluate(page, () => localStorage.getItem('xasm1_display_steps'));
+    await evaluate(page, (sel) => {
+      window.__oldGl = window.__glProbes.pattern.gl;
+      window.__oldCanvas = document.querySelector(sel);
+      [...document.querySelectorAll('button')].find((b) => b.title === 'Desktop mode').click();
+    }, PATTERN_CANVAS);
+    await waitForFunction(page, () => window.__glProbes.pattern.gl !== window.__oldGl && window.__glProbes.pattern.draws > 2,
+      { timeout: RESUME_TIMEOUT_MS });
+    const after = await attrs();
+    check('lite mode: the new context is low-power', after.powerPreference === 'low-power', JSON.stringify(after));
+    check('it is on a new canvas, the only pattern canvas in the page', await evaluate(page, (sel) => {
+      const all = document.querySelectorAll(sel);
+      return all.length === 1 && all[0] !== window.__oldCanvas && all[0] === window.__glProbes.pattern.gl.canvas;
+    }, PATTERN_CANVAS));
+    check('the old context was released', await evaluate(page, () => window.__oldGl.isContextLost()));
+    check('renders real pixels', (await distinctColours(page)) > 1);
+    check('display steps kept', (await steps()) === '32', `${await steps()}`);
+    const bad = messages.filter((m) => m.type === 'pageerror' || GL_ERROR.test(m.text) || /context lost/.test(m.text));
+    check('no page errors, GL errors or context-loss warnings', bad.length === 0, bad.slice(0, 3).map((m) => m.text.slice(0, 140)).join(' | '));
+  } finally {
+    await close();
+  }
+}
+
+const runners = { 1: scenarioPattern, 2: scenarioOverlay, 3: scenarioAttributeChange };
+for (const id of ['1', '2', '3']) {
   if (!SCENARIOS.has(id)) continue;
   try {
     await runners[id]();

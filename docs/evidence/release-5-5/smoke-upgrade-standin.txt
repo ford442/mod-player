@@ -1,0 +1,75 @@
+===== run 1
+
+> react-libopenmpt-viewer@1.0.0 smoke:upgrade
+> node scripts/upgrade-smoke.mjs
+
+
+[1 visit current production]
+  PASS  old build installed its service worker and cache — mod-player-v5
+  PASS  old build plays
+  PASS  1 visit current production: no page errors or HTTP >= 400 from the site
+
+[2 return after the release]
+  PASS  a plain visit runs the new build — fe66bbe6319d346e6c06798a12a562936fcad42c index-BPUwzKeU.js
+  PASS  crossOriginIsolated under the new headers
+  PASS  nothing stale is left in the old cache — v5 deleted
+  PASS  plays
+  PASS  2 return after the release: no page errors or HTTP >= 400 from the site
+
+[3 return after a rollback]
+  PASS  a plain visit runs the old build again — null index-DDZmuua4.js
+  PASS  the old service worker took back over — mod-player-v5
+  PASS  old build plays again
+  PASS  3 return after a rollback: no page errors or HTTP >= 400 from the site
+
+12/12 checks passed
+===== run 2
+
+> react-libopenmpt-viewer@1.0.0 smoke:upgrade
+> node scripts/upgrade-smoke.mjs
+
+
+[1 visit current production]
+  PASS  old build installed its service worker and cache — mod-player-v5
+  PASS  old build plays
+  PASS  1 visit current production: no page errors or HTTP >= 400 from the site
+
+[2 return after the release]
+  PASS  a plain visit runs the new build — fe66bbe6319d346e6c06798a12a562936fcad42c index-BPUwzKeU.js
+  PASS  crossOriginIsolated under the new headers
+  PASS  nothing stale is left in the old cache — v5 deleted
+  PASS  plays
+  PASS  2 return after the release: no page errors or HTTP >= 400 from the site
+
+[3 return after a rollback]
+  PASS  a plain visit runs the old build again — null index-DDZmuua4.js
+  PASS  the old service worker took back over — mod-player-v5
+  PASS  old build plays again
+  PASS  3 return after a rollback: no page errors or HTTP >= 400 from the site
+
+12/12 checks passed
+===== run 3
+
+> react-libopenmpt-viewer@1.0.0 smoke:upgrade
+> node scripts/upgrade-smoke.mjs
+
+
+[1 visit current production]
+  PASS  old build installed its service worker and cache — mod-player-v5
+  PASS  old build plays
+  PASS  1 visit current production: no page errors or HTTP >= 400 from the site
+
+[2 return after the release]
+  PASS  a plain visit runs the new build — fe66bbe6319d346e6c06798a12a562936fcad42c index-BPUwzKeU.js
+  PASS  crossOriginIsolated under the new headers
+  PASS  nothing stale is left in the old cache — v5 deleted
+  PASS  plays
+  PASS  2 return after the release: no page errors or HTTP >= 400 from the site
+
+[3 return after a rollback]
+  PASS  a plain visit runs the old build again — null index-DDZmuua4.js
+  PASS  the old service worker took back over — mod-player-v5
+  PASS  old build plays again
+  PASS  3 return after a rollback: no page errors or HTTP >= 400 from the site
+
+12/12 checks passed

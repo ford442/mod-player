@@ -14,6 +14,8 @@ export interface UsePatternCanvasMetricsParams {
   numChannels: number;
   cellWidth: number;
   liteMode: boolean;
+  /** `RenderSettings.frame.dprCap` */
+  dprCap: number | null;
   /** Read for `limits.maxTextureDimension2D` (the canvas size cap). */
   gpuDeviceRef: React.MutableRefObject<GPUDevice | null>;
 }
@@ -63,6 +65,7 @@ export function usePatternCanvasMetrics(params: UsePatternCanvasMetricsParams) {
     numChannels,
     cellWidth,
     liteMode,
+    dprCap,
     gpuDeviceRef,
   } = params;
 
@@ -93,7 +96,7 @@ export function usePatternCanvasMetrics(params: UsePatternCanvasMetricsParams) {
       box,
       aspect: canvasMetrics.width / canvasMetrics.height,
       devicePixelRatio: window.devicePixelRatio || 1,
-      liteMode,
+      dprCap,
       maxTextureDimension2D: gpuDeviceRef.current?.limits.maxTextureDimension2D,
     });
     if (!size) return;
@@ -103,7 +106,7 @@ export function usePatternCanvasMetrics(params: UsePatternCanvasMetricsParams) {
         target.height = size.height;
       }
     }
-  }, [canvasMetrics, liteMode, containerRef, gpuDeviceRef]);
+  }, [canvasMetrics, dprCap, containerRef, gpuDeviceRef]);
 
   /** Re-size after the burst settles (also the renderer registry's `resize()`). */
   const handleResize = useCallback(() => {

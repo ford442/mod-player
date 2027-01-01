@@ -145,3 +145,76 @@ describe('shader memory on the fingerprint (#511)', () => {
     expect(legacyModuleKey(a)).toBe(computeModuleHash(a));
   });
 });
+
+describe('the rest of the look on the fingerprint (#586)', () => {
+  let ls: Map<string, string>;
+  beforeEach(() => {
+    ls = installBrowserStubs();
+  });
+
+  it('display steps, bloom, night mode and CRT come back with the song, in the one record', async () => {
+    const [a, b] = [xm('Song A', 1), xm('Song B', 2)];
+    const { store, load, session, identity } = await loadApp();
+    const { BLOOM_PRESETS } = await import('../../types/bloomPresets');
+    const look = () => {
+      const { stepsLength, bloomPreset, nightModeEnabled, nightModePreset, crtEnabled } = store.getState();
+      return [stepsLength, bloomPreset.name, nightModeEnabled, nightModePreset, crtEnabled];
+    };
+    const pick = (steps: 32 | 128, bloom: number, on: boolean, night: 'dusk' | 'deep') => {
+      const s = store.getState();
+      s.setStepsLength(steps);
+      s.setBloomPreset(BLOOM_PRESETS[bloom]!);
+      s.setNightModeEnabled(on);
+      s.setNightModePreset(night);
+      s.setCrtEnabled(on);
+    };
+    await load(a);
+    pick(32, 2, true, 'dusk');
+    await load(b);
+    expect(look()).toEqual([32, 'Heavy', true, 'dusk', true]); // nothing saved for b: the look carries over
+    pick(128, 0, false, 'deep');
+    await load(a);
+    expect(look()).toEqual([32, 'Heavy', true, 'dusk', true]);
+    expect(ls.get('xasm1_display_steps')).toBe('32');
+    await load(b);
+    expect(look()).toEqual([128, 'Soft', false, 'deep', false]);
+    expect(await session.readSongSession(identity.getSongFingerprint()!)).toMatchObject({ displaySteps: 128, bloomPreset: 'Soft' });
+  });
+
+  it('a pick while the song is hashing wins for that field only, and is saved', async () => {
+    const a = xm('Song A', 1);
+    const { store, shaders, load, session, identity } = await loadApp();
+    await load(a);
+    store.getState().selectShader(shaders[1]!);
+    store.getState().setStepsLength(32);
+    await load(xm('x', 7));
+    store.getState().selectShader(shaders[2]!);
+    const loading = load(a);
+    store.getState().setStepsLength(256); // fingerprint is null here
+    await loading;
+    expect(store.getState().stepsLength).toBe(256);
+    expect(store.getState().storedShader).toBe(shaders[1]);
+    expect((await session.readSongSession(identity.getSongFingerprint()!))?.displaySteps).toBe(256);
+  });
+
+  it('a share link (skip mark) keeps its look; invalid stored values are ignored', async () => {
+    const a = xm('Song A', 1);
+    const { store, load, session, identity } = await loadApp();
+    await load(a);
+    const fp = identity.getSongFingerprint()!;
+    store.getState().setStepsLength(32);
+    await load(xm('x', 7));
+    store.getState().setStepsLength(128);
+    store.getState().markSkipModuleShaderRestore();
+    await load(a);
+    expect(store.getState().stepsLength).toBe(128);
+
+    await session.updateSongSession(fp, { displaySteps: 48, bloomPreset: 'gone', nightModePreset: 'toString' });
+    await load(xm('x', 7));
+    const before = store.getState();
+    await load(a);
+    const after = store.getState();
+    expect([after.stepsLength, after.bloomPreset, after.nightModePreset])
+      .toEqual([before.stepsLength, before.bloomPreset, before.nightModePreset]);
+  });
+});
