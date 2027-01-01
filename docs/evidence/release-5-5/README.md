@@ -13,13 +13,13 @@ folder change only documentation. Machine: Linux cloud container, Node 22.22.0, 
 | `smoke-release-webgl2.txt` | same with `RENDERER=webgl2` | 43/49, same pattern with the fallback warnings |
 | `smoke-redeploy-test-profile.txt`, `smoke-redeploy-test-profile-report.json` | `smoke:redeploy`, test profile at base `/` (as CI) | 29/29 |
 | `smoke-redeploy-public-profile.txt` | the same on the public profile at base `/` | 4/4 pre-deploy checks, then stops: no Library button. **Post-deploy steps not observed** |
-| `smoke-upgrade-standin.txt`, `smoke-upgrade-standin-report.json` | `smoke:upgrade`, three runs | 12/12 each |
-| `restore-rehearsal.txt` | pack + restore planning | pack ok; offline plan only; **live dry run not run** |
+| `smoke-upgrade.txt`, `smoke-upgrade-report.json` | `smoke:upgrade` against a snapshot of production, three runs | 12/12 each |
+| `restore-rehearsal.txt` | pack, the live snapshot, restore plans | plans match DEPLOY.md; **the live `--dry-run` command was not run** |
 | `ui-surface.txt` | controls offered by the public and test builds | public has no FX rack, export, MIDI, instruments or library |
 | `production-headers.txt` | what go.1ink.us serves now | the 2026-09-07 build |
 
-**The upgrade smoke's "old" site is a stand-in**: commit `cac3245` (the last before the live `index.html`'s
-timestamp) built with `npm install && npm run build:xm-player`. It is not a snapshot of production.
+**The upgrade smoke's "old" site is a snapshot of go.1ink.us** taken 2026-12-25: 385 files downloaded from the live
+site, plus a reconstructed `.htaccess` (the smoke sends its own headers and does not read it). Production was only read.
 
 **Not observed:** real-GPU rendering or frame rate, the 30-minute soak, Firefox, Safari, Edge, a physical phone,
 anything on a real Apache host.
