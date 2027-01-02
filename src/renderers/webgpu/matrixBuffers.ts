@@ -25,7 +25,11 @@ import { createLogger } from '../../../utils/log';
 const log = createLogger('DURA-PARITY');
 
 // COPY_SRC: WebGPURenderer copies the display-steps page out of the packed pattern cells.
-const CELLS_USAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
+// A function, not a constant: browsers without WebGPU have no GPUBufferUsage global, and this
+// module is in the eager graph, so reading it at load time blanks the whole app (#592).
+export function cellsUsage(): GPUBufferUsageFlags {
+  return GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
+}
 
 export interface CellsUploadOptions {
   device: GPUDevice;
@@ -105,7 +109,7 @@ export function uploadCellsBuffer(options: CellsUploadOptions): CellsUploadResul
   const packStart = performance.now();
   const { packedData } = packFunc(matrix, padTopChannel);
   const packMs = performance.now() - packStart;
-  const buffer = pool.acquireBuffer('cells', packedData.byteLength, CELLS_USAGE, (buf) => {
+  const buffer = pool.acquireBuffer('cells', packedData.byteLength, cellsUsage(), (buf) => {
     device.queue.writeBuffer(buf, 0, packedData.buffer, packedData.byteOffset, packedData.byteLength);
   }, 'matrix');
 
@@ -148,9 +152,9 @@ export function uploadExtendedBuffers(
   const flags = buildRowFlags(numRows);
   if (!state.rowFlagsBuffer || state.rowFlagsBuffer.size < flags.byteLength) {
     if (state.rowFlagsBuffer) {
-      pool.releaseBuffer('rowFlags', state.rowFlagsBuffer, CELLS_USAGE);
+      pool.releaseBuffer('rowFlags', state.rowFlagsBuffer, cellsUsage());
     }
-    state.rowFlagsBuffer = pool.acquireBuffer('rowFlags', flags.byteLength, CELLS_USAGE, (buf) => {
+    state.rowFlagsBuffer = pool.acquireBuffer('rowFlags', flags.byteLength, cellsUsage(), (buf) => {
       device.queue.writeBuffer(buf, 0, flags.buffer, flags.byteOffset, flags.byteLength);
     }, 'matrix');
   } else {
@@ -178,9 +182,9 @@ export function uploadExtendedBuffers(
 
   if (!state.channelsBuffer || state.channelsBuffer.size < requiredSize) {
     if (state.channelsBuffer) {
-      pool.releaseBuffer('channels', state.channelsBuffer, CELLS_USAGE);
+      pool.releaseBuffer('channels', state.channelsBuffer, cellsUsage());
     }
-    state.channelsBuffer = pool.acquireBuffer('channels', requiredSize, CELLS_USAGE, (buf) => {
+    state.channelsBuffer = pool.acquireBuffer('channels', requiredSize, cellsUsage(), (buf) => {
       device.queue.writeBuffer(buf, 0, state.channelBufferData!);
     }, 'matrix');
   } else {
@@ -210,9 +214,9 @@ export function syncChannelBuffer(
   let recreated = false;
   if (!state.channelsBuffer || state.channelsBuffer.size < requiredSize) {
     if (state.channelsBuffer) {
-      pool.releaseBuffer('channels', state.channelsBuffer, CELLS_USAGE);
+      pool.releaseBuffer('channels', state.channelsBuffer, cellsUsage());
     }
-    state.channelsBuffer = pool.acquireBuffer('channels', requiredSize, CELLS_USAGE, (buf) => {
+    state.channelsBuffer = pool.acquireBuffer('channels', requiredSize, cellsUsage(), (buf) => {
       device.queue.writeBuffer(buf, 0, state.channelBufferData!);
     }, 'matrix');
     recreated = true;
@@ -238,5 +242,3 @@ export function assertCellsBufferSize(
     );
   }
 }
-
-export { CELLS_USAGE };
