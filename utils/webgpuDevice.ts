@@ -119,13 +119,10 @@ export const PREFERRED_MAX_STORAGE_BUFFERS_PER_SHADER_STAGE = 8;
 
 /**
  * Canvas texture usage: render target + COPY_SRC for screenshot / pixel-readback export.
- * Numeric fallbacks match the WebGPU spec so this module can load when the
- * GPUTextureUsage global is absent (non-WebGPU browsers).
+ * Spec values, not GPUTextureUsage: that global is absent in browsers without WebGPU, and this
+ * module must load there (#592).
  */
-export const DEFAULT_CANVAS_USAGE: GPUTextureUsageFlags =
-  typeof GPUTextureUsage !== 'undefined'
-    ? GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC
-    : ((0x10 | 0x01) as GPUTextureUsageFlags); // RENDER_ATTACHMENT | COPY_SRC
+export const DEFAULT_CANVAS_USAGE: GPUTextureUsageFlags = 0x10 | 0x01; // RENDER_ATTACHMENT | COPY_SRC
 
 export type WebGPUDeviceStatus =
   | 'initializing'

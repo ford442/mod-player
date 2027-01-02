@@ -67,7 +67,7 @@ import {
   uploadExtendedBuffers,
   syncChannelBuffer,
   assertCellsBufferSize,
-  CELLS_USAGE,
+  cellsUsage,
   type ExtendedBuffersState,
   type CellsUploadTimings,
 } from './matrixBuffers';
@@ -549,13 +549,13 @@ export class WebGPURenderer {
     if (pool && !pool.isDisposed) {
       this.cellsCache.clear();
       if (this.patternCellsBuffer) {
-        pool.releaseBuffer('cells', this.patternCellsBuffer, CELLS_USAGE);
+        pool.releaseBuffer('cells', this.patternCellsBuffer, cellsUsage());
       }
       if (this.rowFlagsBuffer) {
-        pool.releaseBuffer('rowFlags', this.rowFlagsBuffer, CELLS_USAGE);
+        pool.releaseBuffer('rowFlags', this.rowFlagsBuffer, cellsUsage());
       }
       if (this.channelsBuffer) {
-        pool.releaseBuffer('channels', this.channelsBuffer, CELLS_USAGE);
+        pool.releaseBuffer('channels', this.channelsBuffer, cellsUsage());
       }
       pool.disposeScope('shader');
       pool.disposeScope('matrix');
